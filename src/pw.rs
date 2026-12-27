@@ -40,6 +40,22 @@ pub struct Source {
     pub channels: u32,
 }
 
+/// A gain shared with the PipeWire thread, changed while a stream runs.
+pub struct Gain(std::sync::atomic::AtomicU32);
+
+impl Gain {
+    pub fn new(g: f32) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Gain(std::sync::atomic::AtomicU32::new(g.to_bits())))
+    }
+    pub fn set(&self, g: f32) {
+        self.0
+            .store(g.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+    pub fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
 pub struct Start {
     /// Tags this capture's events, so late events of a previous one are ignored.
     pub session: u32,
@@ -49,6 +65,8 @@ pub struct Start {
     /// Writer of the samples; `None` only measures the level (the meter
     /// shown before REC), and nothing is written anywhere.
     pub sink: Option<SyncSender<wav::Msg>>,
+    /// Recording level: applied to what is measured and written.
+    pub gain: std::sync::Arc<Gain>,
 }
 
 pub struct Play {
@@ -60,6 +78,8 @@ pub struct Play {
     pub from: u64,
     /// Output `node.name`; `None` is the default output.
     pub target: Option<String>,
+    /// Playback volume, 0 to 1.
+    pub volume: std::sync::Arc<Gain>,
 }
 
 pub enum Cmd {
@@ -254,6 +274,7 @@ struct Data {
     /// then holds seconds of audio whatever the PipeWire buffer size.
     pending: Vec<f32>,
     batch: usize,
+    gain: std::sync::Arc<Gain>,
 }
 
 /// Writer messages per second of audio.
@@ -285,10 +306,16 @@ impl Data {
             .0
             .iter()
             .map(|b| f32::from_le_bytes(*b));
-        let out: Vec<f32> = match self.pick {
+        let mut out: Vec<f32> = match self.pick {
             Some(c) => all.skip((c as usize).min(ch - 1)).step_by(ch).collect(),
             None => all.collect(),
         };
+        let g = self.gain.get();
+        if g != 1. {
+            for x in &mut out {
+                *x = (*x * g).clamp(-1., 1.);
+            }
+        }
         let width = if self.pick.is_some() { 1 } else { ch };
         for frame in out.chunks(width) {
             let p = frame.iter().fold(0f32, |m, x| m.max(x.abs()));
@@ -352,6 +379,7 @@ fn start(
         failed: false,
         pending: vec![],
         batch: 0,
+        gain: s.gain.clone(),
     };
     let listener = stream
         .add_local_listener_with_user_data(data)
@@ -450,6 +478,7 @@ struct PlayData {
     frame: u64,
     buf: Vec<f32>,
     done: bool,
+    volume: std::sync::Arc<Gain>,
 }
 
 impl PlayData {
@@ -482,6 +511,12 @@ impl PlayData {
         };
         // Silence after the end, until the GTK side stops the stream.
         self.buf[got * ch..].fill(0.);
+        let v = self.volume.get();
+        if v != 1. {
+            for x in &mut self.buf[..got * ch] {
+                *x *= v;
+            }
+        }
         for (o, x) in out.as_chunks_mut::<4>().0.iter_mut().zip(&self.buf) {
             *o = x.to_le_bytes();
         }
@@ -526,6 +561,7 @@ fn play(core: &pw::core::CoreRc, p: &Play, tx: &mpsc::Sender<Event>) -> Result<P
         events: tx.clone(),
         buf: vec![],
         done: false,
+        volume: p.volume.clone(),
     };
     let listener = stream
         .add_local_listener_with_user_data(data)
@@ -813,6 +849,42 @@ mod tests {
         assert_eq!(default_name("{}"), None);
     }
     #[test]
+    fn recording_level_scales_and_clips() {
+        let (sink, wav_rx) = mpsc::sync_channel(4);
+        let (events, ev_rx) = mpsc::channel();
+        let gain = Gain::new(2.);
+        let mut d = Data {
+            session: 1,
+            format: Default::default(),
+            pick: None,
+            sink: Some(sink),
+            events,
+            per_peak: 3,
+            frames: 0,
+            peak: 0.,
+            failed: false,
+            pending: vec![],
+            batch: 3,
+            gain: gain.clone(),
+        };
+        d.format.set_channels(1);
+        let raw = |v: &[f32]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
+        d.samples(&raw(&[0.1, -0.3, 0.8]));
+        let Ok(wav::Msg::Samples(s)) = wav_rx.try_recv() else {
+            panic!()
+        };
+        assert_eq!(s, [0.2, -0.6, 1.0], "doubled, clipped at full scale");
+        assert!(matches!(ev_rx.try_recv(), Ok(Event::Peak(1, p)) if p == 1.));
+        // Changed while the stream runs.
+        gain.set(0.5);
+        d.samples(&raw(&[0.4, 0.4, 0.4]));
+        let Ok(wav::Msg::Samples(s)) = wav_rx.try_recv() else {
+            panic!()
+        };
+        assert_eq!(s, [0.2, 0.2, 0.2]);
+    }
+
+    #[test]
     fn picks_one_channel_and_reports_peaks() {
         let (sink, wav_rx) = mpsc::sync_channel(4);
         let (events, ev_rx) = mpsc::channel();
@@ -828,6 +900,7 @@ mod tests {
             failed: false,
             pending: vec![],
             batch: 2,
+            gain: Gain::new(1.),
         };
         d.format.set_channels(2);
         let raw: Vec<u8> = [0.1f32, -0.9, 0.2, 0.3]
@@ -868,6 +941,7 @@ mod tests {
             failed: false,
             pending: vec![],
             batch: 6,
+            gain: Gain::new(1.),
         };
         d.format.set_channels(2);
         let raw: Vec<u8> = [0.1f32, 0.2, 0.3, 0.4]

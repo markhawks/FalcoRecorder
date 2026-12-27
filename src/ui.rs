@@ -41,7 +41,13 @@ const CSS: &str = "
 .key.rec:disabled image {color:#7c4a46;}
 .key.rec.blink image, .state.blink {opacity:0.25;}
 .key.wind.on {background:linear-gradient(#112430,#183c52);color:#a9e2ff;box-shadow:inset 0 0 5px #20baff,0 2px 3px black;}
-.face.deck-face {padding:2px 4px;}
+.face.deck-face {padding:3px;}
+.face .levels scale {min-height:16px;padding:0;margin:0;}
+.face .levels scale trough {min-height:4px;background:#1d2c2f;border:none;outline:none;box-shadow:none;border-radius:2px;}
+.face .levels scale highlight {background:#16e7dd;border-radius:2px;}
+.face .levels scale slider {min-width:12px;min-height:12px;margin:-5px;background:#d8e4e2;border-radius:6px;box-shadow:none;border:none;}
+.face .levels scale:disabled highlight {background:#3a4a4c;}
+.face .levels .level-value {font-family:monospace;font-size:12px;color:#9fe9df;}
 .screen scrollbar.take-scroll {background:#0b1416;border-top:1px solid #1d2c2f;}
 .screen scrollbar.take-scroll slider {min-height:8px;min-width:40px;background:#16e7dd;opacity:0.55;border-radius:4px;}
 .screen scrollbar.take-scroll slider:hover {opacity:0.85;}
@@ -910,7 +916,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
             names.append(s.0);
         }
     }
-    let src = dropdown(&names, 37, 90, true);
+    let src = dropdown(&names, 28, 90, true);
     src.set_hexpand(true);
     src.add_css_class("source-pick");
     if demo {
@@ -1169,13 +1175,13 @@ pub fn build(app: &gtk::Application, args: &Args) {
     let position = label("", "digits");
     counter.append(&position);
     let totals = label("", "small");
-    totals.set_width_chars(23);
+    totals.set_width_chars(21);
     counter.append(&totals);
     // File being played or recorded; fixed width so the faces never move.
     let file = label("", "small");
     file.add_css_class("file-name");
-    file.set_width_chars(23);
-    file.set_max_width_chars(23);
+    file.set_width_chars(21);
+    file.set_max_width_chars(21);
     file.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     counter.append(&file);
     faces.append(&counter);
@@ -1187,7 +1193,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
     deck_face.add_css_class("deck-face");
     let r = reels.clone();
     let cassette = area(
-        76,
+        124,
         (
             "Cassette showing the transport",
             "Cassetta che mostra il trasporto",
@@ -1197,9 +1203,11 @@ pub fn build(app: &gtk::Application, args: &Args) {
             draw::cassette(cr, w, h, &reels, colour, rec)
         },
     );
-    cassette.set_content_width(118);
-    // Fill the face's height, which the other faces set.
+    // Large and well in view: it fills its face, at the shape of a real
+    // cassette (draw::cassette keeps 1.6 : 1).
+    cassette.set_content_width(200);
     cassette.set_vexpand(true);
+    cassette.set_hexpand(false);
     deck_face.append(&cassette);
     faces.append(&deck_face);
 
@@ -1282,6 +1290,123 @@ pub fn build(app: &gtk::Application, args: &Args) {
     }
     row.append(&side);
     source.append(&row);
+    // Row 3: recording level and playback volume. Both are the Recorder's
+    // own; the device volume stays with the system or FalcoMixer.
+    let levels = gtk::Box::new(Horizontal, 8);
+    levels.add_css_class("levels");
+    let (lo, hi) = (*live::IN_DB.start(), *live::IN_DB.end());
+    let in_scale = gtk::Scale::with_range(Horizontal, lo, hi, 0.5);
+    let out_scale = gtk::Scale::with_range(Horizontal, 0., 1., 0.01);
+    let in_value = label("", "level-value");
+    in_value.set_width_chars(7);
+    in_value.set_xalign(1.);
+    let out_value = label("", "level-value");
+    out_value.set_width_chars(5);
+    out_value.set_xalign(1.);
+    for s in [&in_scale, &out_scale] {
+        s.set_hexpand(true);
+        s.set_draw_value(false);
+        s.set_valign(gtk::Align::Center);
+    }
+    let show_in = {
+        let v = in_value.clone();
+        move |db: f64| {
+            v.set_text(&format!(
+                "{}{} dB",
+                if db > 0. { "+" } else { "" },
+                i18n::num(db, 1)
+            ))
+        }
+    };
+    let show_out = {
+        let v = out_value.clone();
+        move |x: f64| v.set_text(&format!("{}%", (x * 100.).round()))
+    };
+    if let Some(l) = &ctx.live {
+        let l = l.borrow();
+        in_scale.set_value(l.in_db);
+        out_scale.set_value(l.out_vol);
+    } else {
+        in_scale.set_value(0.);
+        out_scale.set_value(1.);
+        in_scale.set_sensitive(false);
+        out_scale.set_sensitive(false);
+    }
+    show_in(in_scale.value());
+    show_out(out_scale.value());
+    let c = ctx.clone();
+    in_scale.connect_value_changed(move |s| {
+        show_in(s.value());
+        if let Some(l) = &c.live {
+            l.borrow_mut().set_in_db(s.value());
+        }
+    });
+    let c = ctx.clone();
+    out_scale.connect_value_changed(move |s| {
+        show_out(s.value());
+        if let Some(l) = &c.live {
+            l.borrow_mut().set_out_vol(s.value());
+        }
+    });
+    // Double click: back to 0 dB / 100 %.
+    for (s, home) in [(&in_scale, 0.), (&out_scale, 1.)] {
+        let click = gtk::GestureClick::new();
+        click.set_button(1);
+        let w = s.clone();
+        click.connect_pressed(move |_, n, _, _| {
+            if n == 2 {
+                w.set_value(home);
+            }
+        });
+        s.add_controller(click);
+    }
+    if demo {
+        tip(
+            &in_scale,
+            ("Demo: no audio to adjust", "Demo: nessun audio da regolare"),
+        );
+        tip(
+            &out_scale,
+            ("Demo: no audio to adjust", "Demo: nessun audio da regolare"),
+        );
+    } else {
+        tip(
+            &in_scale,
+            (
+                "Recording level: gain applied to what you record and to the meter (−30 to +20 dB, double click for 0 dB). The device volume is set in the system or in FalcoMixer.",
+                "Livello di registrazione: guadagno applicato a ciò che registri e al meter (da −30 a +20 dB, doppio clic per 0 dB). Il volume del dispositivo si regola nel sistema o in FalcoMixer.",
+            ),
+        );
+        tip(
+            &out_scale,
+            (
+                "Playback volume of the Recorder only (double click for 100%). It does not change what is recorded or saved.",
+                "Volume di riproduzione del solo Recorder (doppio clic per 100%). Non cambia ciò che viene registrato o salvato.",
+            ),
+        );
+    }
+    i18n::bind(&in_scale, |w| {
+        w.update_property(&[gtk::accessible::Property::Label(tr(
+            "Recording level",
+            "Livello di registrazione",
+        ))])
+    });
+    i18n::bind(&out_scale, |w| {
+        w.update_property(&[gtk::accessible::Property::Label(tr(
+            "Playback volume",
+            "Volume di riproduzione",
+        ))])
+    });
+    levels.append(&text(("IN", "IN"), "legend"));
+    levels.append(&in_scale);
+    levels.append(&in_value);
+    let gap = gtk::Box::new(Horizontal, 0);
+    gap.set_width_request(6);
+    levels.append(&gap);
+    levels.append(&text(("OUT", "OUT"), "legend"));
+    levels.append(&out_scale);
+    levels.append(&out_value);
+    source.append(&levels);
     faces.append(&source);
 
     // Waveform screen and overview.

@@ -6,7 +6,7 @@
 
 In alto ci sono tre riquadri: il **contatore** (stato, posizione, durata,
 zoom e nome del file), la **cassetta** e il **riquadro sorgente** (sorgente,
-canali, meter). Sotto c'è la forma d'onda, poi i tasti di trasporto, vista
+canali, meter, cursori IN e OUT). Sotto c'è la forma d'onda, poi i tasti di trasporto, vista
 e modifica.
 
 ## Registrare
@@ -28,6 +28,11 @@ e modifica.
    I picchi devono restare sotto la zona rossa. Il numero è il picco in dBFS.
    Spegni **LIVELLO** se non vuoi che la sorgente resti aperta quando non
    registri. Finché è acceso, GNOME mostra il microfono in uso.
+   Regola **IN**, il livello di registrazione, se la sorgente è troppo
+   bassa o troppo forte. Va da −30 a +20 dB, e un doppio clic lo riporta a
+   0 dB. Meter e file lo seguono, anche durante la registrazione. Un
+   guadagno eccessivo satura al fondo scala. Per il volume del dispositivo
+   usa le impostazioni audio di GNOME o FalcoMixer.
 4. Premi **REC** (o **R**). REC lampeggia e la forma d'onda cresce.
 5. Premi **STOP** (o **R** o **Esc**). Il file è completo e si chiama
    `Falco Recorder AAAA-MM-GG HH-MM-SS.wav`, in `Musica/Falco Recorder`.
@@ -53,6 +58,8 @@ Con `falcorecorder --dir CARTELLA` registri in un'altra cartella.
 
 - **PLAY** / **PAUSA** (Spazio) e **STOP** (Esc) riproducono la ripresa
   sull'uscita predefinita del sistema.
+- **OUT** regola il volume di riproduzione del solo Recorder. Un doppio
+  clic lo riporta a 100%. Non cambia né la registrazione né i file salvati.
 - **REW** / **FF** (Maiusc+←/→) avvolgono a velocità 8×. Lo stesso tasto
   di nuovo, oppure **STOP**, fermano il nastro dove si trova.
 - Un clic sulla forma d'onda sposta il cursore, anche in riproduzione.

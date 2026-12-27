@@ -161,6 +161,27 @@ pub struct Live {
     /// A meter stream that failed is not retried until the sources change.
     meter_block: Option<(u64, String, Option<u32>)>,
     meter_file: PathBuf,
+    /// Recording level in dB (Recorder only: the device volume is the
+    /// system's or FalcoMixer's).
+    pub in_db: f64,
+    /// Playback volume, 0 to 1 as the slider shows it.
+    pub out_vol: f64,
+    in_gain: std::sync::Arc<pw::Gain>,
+    out_gain: std::sync::Arc<pw::Gain>,
+    levels_file: PathBuf,
+}
+
+/// Range of the recording level.
+pub const IN_DB: std::ops::RangeInclusive<f64> = -30.0..=20.0;
+
+/// Gain of a playback slider position: cubic, so the slider follows
+/// loudness (as GNOME's volume does).
+pub fn volume_gain(v: f64) -> f32 {
+    v.clamp(0., 1.).powi(3) as f32
+}
+
+pub fn db_gain(db: f64) -> f32 {
+    10f64.powf(db.clamp(*IN_DB.start(), *IN_DB.end()) / 20.) as f32
 }
 
 /// Colour index in `draw::ACCENT` for a kind of source.
@@ -197,6 +218,20 @@ impl Live {
         };
         decode::clear_cache(&cache);
         let meter_on = std::fs::read_to_string(&meter_file).map_or(true, |s| s.trim() != "off");
+        // "IN_DB OUT_VOL", e.g. "0 1".
+        let levels_file = saved_choice.with_file_name("levels");
+        let levels = std::fs::read_to_string(&levels_file).unwrap_or_default();
+        let mut l = levels.split_whitespace().map(|x| x.parse::<f64>().ok());
+        let in_db = l
+            .next()
+            .flatten()
+            .filter(|x| x.is_finite())
+            .map_or(0., |x| x.clamp(*IN_DB.start(), *IN_DB.end()));
+        let out_vol = l
+            .next()
+            .flatten()
+            .filter(|x| x.is_finite())
+            .map_or(1., |x| x.clamp(0., 1.));
         let (ok, failed): (Vec<_>, Vec<_>) = wav::recover(&dir, " (recovered)")
             .into_iter()
             .partition(Result::is_ok);
@@ -232,6 +267,11 @@ impl Live {
             meter: None,
             meter_block: None,
             meter_file,
+            in_db,
+            out_vol,
+            in_gain: pw::Gain::new(db_gain(in_db)),
+            out_gain: pw::Gain::new(volume_gain(out_vol)),
+            levels_file,
         }
     }
 
@@ -283,6 +323,27 @@ impl Live {
             let _ = glib::file_set_contents(&self.meter_file, if on { b"on\n" } else { b"off\n" });
         }
     }
+    /// Recording level in dB; applies at once, also during REC.
+    pub fn set_in_db(&mut self, db: f64) {
+        self.in_db = db.clamp(*IN_DB.start(), *IN_DB.end());
+        self.in_gain.set(db_gain(self.in_db));
+        self.save_levels();
+    }
+    /// Playback volume (slider position 0–1); applies at once.
+    pub fn set_out_vol(&mut self, v: f64) {
+        self.out_vol = v.clamp(0., 1.);
+        self.out_gain.set(volume_gain(self.out_vol));
+        self.save_levels();
+    }
+    fn save_levels(&self) {
+        if let Some(dir) = self.levels_file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = glib::file_set_contents(
+            &self.levels_file,
+            format!("{} {}\n", self.in_db, self.out_vol).as_bytes(),
+        );
+    }
     /// The level stream is running.
     #[cfg(test)]
     pub fn metering(&self) -> bool {
@@ -325,6 +386,7 @@ impl Live {
                     source,
                     pick,
                     sink: None,
+                    gain: self.in_gain.clone(),
                 })));
                 self.meter = Some((self.session, name, pick));
             }
@@ -392,6 +454,7 @@ impl Live {
             segments: take.segments.clone(),
             from: take.frame(tape.pos),
             target: self.play_target.clone(),
+            volume: self.out_gain.clone(),
         })));
     }
     pub fn pause(&mut self, tape: &mut Tape) {
@@ -639,6 +702,7 @@ impl Live {
             source,
             pick,
             sink: Some(sink),
+            gain: self.in_gain.clone(),
         })));
         *tape = Tape::empty();
         tape.mode = Mode::Rec;
@@ -840,6 +904,18 @@ mod tests {
     //! for half a second, deleting that file.
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn level_curves() {
+        assert_eq!(db_gain(0.), 1.);
+        assert!((db_gain(6.) - 1.995).abs() < 0.01);
+        assert!((db_gain(-20.) - 0.1).abs() < 1e-6);
+        assert_eq!(db_gain(99.), db_gain(*IN_DB.end()), "clamped");
+        assert_eq!(volume_gain(1.), 1.);
+        assert_eq!(volume_gain(0.), 0.);
+        assert!((volume_gain(0.5) - 0.125).abs() < 1e-6);
+        assert_eq!(volume_gain(2.), 1.);
+    }
 
     fn base() -> PathBuf {
         PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target/live-test"))
@@ -1052,6 +1128,18 @@ mod tests {
         l.cut(&mut t);
         t.seek(0);
         l.play_target = Some(hdmi.name.clone());
+        // Levels are kept between runs; bad values fall back safely.
+        l.set_in_db(6.5);
+        l.set_out_vol(0.4);
+        {
+            let again = Live::with_config(dir.join("rec3"), dir.join("choice"));
+            assert_eq!((again.in_db, again.out_vol), (6.5, 0.4));
+            std::fs::write(dir.join("levels"), "NaN 7").unwrap();
+            let bad = Live::with_config(dir.join("rec3"), dir.join("choice"));
+            assert_eq!((bad.in_db, bad.out_vol), (0., 1.));
+        }
+        l.set_in_db(0.);
+        l.set_out_vol(1.);
         let mut l2 = Live::with_config(dir.join("rec2"), dir.join("choice2"));
         let mut t2 = Tape::empty();
         assert!(wait(&mut l2, &mut t2, 3., |l| !l.sources.is_empty()));

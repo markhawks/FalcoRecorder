@@ -6,7 +6,7 @@
 
 The window has three panels at the top: the **counter** (state, position,
 length, zoom and the file name), the **cassette**, and the **source panel**
-(source, channels, level meter). The waveform is below them, then the
+(source, channels, level meter, IN and OUT sliders). The waveform is below them, then the
 transport, view and edit keys.
 
 ## Record
@@ -28,6 +28,11 @@ transport, view and edit keys.
    Peaks should stay below the red area. The number is the peak in dBFS.
    Turn **LEVEL** off if you don't want the source to stay open while you
    are not recording. While it is on, GNOME shows the microphone in use.
+   Adjust **IN**, the recording level, if the source is too quiet or too
+   loud. It goes from −30 to +20 dB, and a double click resets it to 0 dB.
+   The meter and the file follow it, also during a recording. Too much
+   gain clips at full scale. To change the device volume itself, use
+   GNOME's sound settings or FalcoMixer.
 4. Press **REC** (or **R**). REC blinks and the waveform grows.
 5. Press **STOP** (or **R** or **Esc**). The file is complete and named
    `Falco Recorder YYYY-MM-DD HH-MM-SS.wav` in `Music/Falco Recorder`.
@@ -53,6 +58,8 @@ Use `falcorecorder --dir FOLDER` to record into another folder.
 
 - **PLAY** / **PAUSE** (Space) and **STOP** (Esc) play the take on the
   system's default output.
+- **OUT** sets the playback volume of the Recorder only. A double click
+  resets it to 100%. It changes neither the recording nor saved files.
 - **REW** / **FF** (Shift+←/→) wind at 8× speed. Press the same key again
   or **STOP** to stop where you are.
 - Click the waveform to move the cursor, also while playing. ←/→ move by

@@ -41,6 +41,10 @@ nulla). In File puoi usare **Apri con → Falco Recorder** sui file audio.
   all'avvio successivo.
 - **Livello prima di REC.** Il meter mostra la sorgente scelta prima di
   registrare. Si spegne con **LIVELLO**.
+- **Livello di registrazione e volume di ascolto.** **IN** regola il
+  guadagno di ciò che registri, da −30 a +20 dB. **OUT** regola il volume di
+  riproduzione del Recorder. Sono entrambi del Recorder: il volume del
+  dispositivo resta a GNOME o a FalcoMixer.
 - **Comandi da piastra.** REW, REC, PLAY, PAUSA, STOP, FF. La cassetta gira
   in riproduzione e avvolgimento, REC lampeggia durante la registrazione.
 - **Apre file audio.** WAV, MP3, FLAC, Ogg Vorbis, M4A/AAC, ALAC, AIFF e audio
@@ -64,8 +68,8 @@ programma.
 
 ## Cosa manca ancora
 
-- Scelta dell'uscita di riproduzione e volume di ascolto. Oggi si usa
-  l'uscita predefinita del sistema.
+- Scelta dell'uscita di riproduzione. Oggi si usa l'uscita predefinita del
+  sistema.
 - Ascolto in diretta della sorgente durante la registrazione.
 - Integrazione con FalcoMixer: elenco canali e controlli condivisi. Oggi il
   Recorder parla solo con PipeWire. Il contratto D-Bus è

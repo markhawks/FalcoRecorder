@@ -40,6 +40,10 @@ Audio files can be opened with **Open with → Falco Recorder** in Files.
   captured is kept, and it is recovered on the next start.
 - **Level before REC.** The meter shows the chosen source before you record.
   You can turn it off with **LEVEL**.
+- **Recording level and playback volume.** **IN** sets the gain of what you
+  record, from −30 to +20 dB. **OUT** sets the Recorder's playback volume.
+  Both belong to the Recorder: the device volume stays with GNOME or
+  FalcoMixer.
 - **Tape deck controls.** REW, REC, PLAY, PAUSE, STOP and FF. A cassette
   turns while playing or winding, and REC blinks while recording.
 - **Open audio files.** WAV, MP3, FLAC, Ogg Vorbis, M4A/AAC, ALAC, AIFF and
@@ -60,8 +64,7 @@ the program.
 
 ## Not there yet
 
-- Choice of the playback output and a monitoring volume. Playback uses the
-  system's default output.
+- Choice of the playback output. Playback uses the system's default output.
 - Listening to the source live while recording.
 - Integration with FalcoMixer, such as shared channel list and controls.
   Today the Recorder talks only to PipeWire. A D-Bus contract is
