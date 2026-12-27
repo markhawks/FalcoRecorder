@@ -6,7 +6,7 @@ sorgente PipeWire alla volta: un ingresso di microfono o di scheda audio,
 ciò che senti su un'uscita, oppure una singola applicazione. Ascolta e taglia
 anche file audio e li salva in WAV o MP3.
 
-**Fedora 44 · 0.1.0 Alpha 1**
+**Fedora 44 · 0.1.0 Alpha 2**
 [Guida all'uso](HOWTO.it.md) · [English documentation](README.md) · [Note di sviluppo](docs/SVILUPPO.it.md)
 
 ![FalcoRecorder con un file aperto](docs/screenshot-it.png)

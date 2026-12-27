@@ -2,7 +2,7 @@
 %global appid io.github.markhawks.FalcoRecorder
 Name: falcorecorder
 Version: 0.1.0
-Release: 0.3.alpha1%{?dist}
+Release: 0.4.alpha2%{?dist}
 Summary: Light PipeWire recorder, companion to FalcoMixer
 License: AGPL-3.0-or-later AND MPL-2.0 AND LGPL-2.0-or-later AND LGPL-3.0-only AND MIT AND Apache-2.0 AND (Apache-2.0 WITH LLVM-exception) AND BSD-3-Clause AND ISC AND Unicode-3.0
 Source0: %{name}-%{version}.tar.gz
@@ -47,6 +47,13 @@ cargo test --frozen --release
 %{_datadir}/%{name}/
 
 %changelog
+* Sun Dec 27 2026 FalcoRecorder developers - 0.1.0-0.4.alpha2
+- Recording level (IN) and playback volume (OUT) of the Recorder.
+- Larger cassette filling its face.
+- Name shown as FalcoRecorder; recordings in Music/FalcoRecorder, the old
+  "Falco Recorder" folder moved there on the first start.
+- About shows the package version-release.
+
 * Sun Dec 27 2026 FalcoRecorder developers - 0.1.0-0.3.alpha1
 - Open a file from the command line and with "Open with" in Files.
 - English and Italian README and HOWTO.
