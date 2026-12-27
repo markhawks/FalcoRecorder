@@ -60,6 +60,8 @@ Use `falcorecorder --dir FOLDER` to record into another folder.
   system's default output.
 - **OUT** sets the playback volume of the Recorder only. A double click
   resets it to 100%. It changes neither the recording nor saved files.
+- **START** (Home) goes back to the beginning. While playing, playback
+  carries on from the start without stopping.
 - **REW** / **FF** (Shift+←/→) wind at 8× speed. Press the same key again
   or **STOP** to stop where you are.
 - Click the waveform to move the cursor, also while playing. ←/→ move by
@@ -131,7 +133,7 @@ loses no quality.
 | Esc | Stop |
 | Shift+← / Shift+→ | Rewind / fast forward |
 | ← / → | Move one second |
-| Home / End | Start / end |
+| Home / End | Start (playback goes on) / end |
 | + / − | Zoom in / out |
 | Delete, Ctrl+X | Cut the selection |
 | Ctrl+Z | Undo |

@@ -440,6 +440,20 @@ mod tests {
         assert_eq!(e.mode, Mode::Stop);
     }
     #[test]
+    fn start_keeps_playing() {
+        let mut t = Tape::new();
+        t.play();
+        for _ in 0..50 {
+            t.tick();
+        }
+        assert!(t.pos > 0 && t.mode == Mode::Play);
+        t.seek(0);
+        assert_eq!((t.pos, t.mode), (0, Mode::Play), "back to 0, still playing");
+        t.tick();
+        assert!(t.pos > 0, "goes on from the start");
+    }
+
+    #[test]
     fn scroll_bar_reaches_both_ends() {
         let mut t = Tape::new();
         for _ in 0..6 {

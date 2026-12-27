@@ -46,7 +46,7 @@ nulla). In File puoi usare **Apri con → FalcoRecorder** sui file audio.
   guadagno di ciò che registri, da −30 a +20 dB. **OUT** regola il volume di
   riproduzione del Recorder. Sono entrambi del Recorder: il volume del
   dispositivo resta a GNOME o a FalcoMixer.
-- **Comandi da piastra.** REW, REC, PLAY, PAUSA, STOP, FF. La cassetta gira
+- **Comandi da piastra.** INIZIO, REW, REC, PLAY, PAUSA, STOP, FF. La cassetta gira
   in riproduzione e avvolgimento, REC lampeggia durante la registrazione.
 - **Apre file audio.** WAV, MP3, FLAC, Ogg Vorbis, M4A/AAC, ALAC, AIFF e audio
   MKV/WebM. I file compressi vengono convertiti in un WAV temporaneo. Il file

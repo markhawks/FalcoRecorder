@@ -45,7 +45,7 @@ Audio files can be opened with **Open with → FalcoRecorder** in Files.
   record, from −30 to +20 dB. **OUT** sets the Recorder's playback volume.
   Both belong to the Recorder: the device volume stays with GNOME or
   FalcoMixer.
-- **Tape deck controls.** REW, REC, PLAY, PAUSE, STOP and FF. A cassette
+- **Tape deck controls.** START, REW, REC, PLAY, PAUSE, STOP and FF. A cassette
   turns while playing or winding, and REC blinks while recording.
 - **Open audio files.** WAV, MP3, FLAC, Ogg Vorbis, M4A/AAC, ALAC, AIFF and
   MKV/WebM audio. Compressed files are decoded into a temporary WAV. The file

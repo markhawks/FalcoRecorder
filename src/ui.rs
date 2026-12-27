@@ -1655,6 +1655,15 @@ pub fn build(app: &gtk::Application, args: &Args) {
             )
         },
     );
+    let start = key(
+        "media-skip-backward-symbolic",
+        ("START", "INIZIO"),
+        ("Back to the start", "Torna all'inizio"),
+        (
+            "Back to the start: while playing, playback goes on from the beginning  [Home]",
+            "Torna all'inizio: se sta suonando, la riproduzione continua dall'inizio  [Inizio]",
+        ),
+    );
     let rew = key(
         "media-seek-backward-symbolic",
         ("REW", "REW"),
@@ -1745,7 +1754,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
     group(
         &keys,
         ("TRANSPORT", "TRASPORTO"),
-        &[&rew, &rec, &play, &pause, &stop, &ffwd],
+        &[&start, &rew, &rec, &play, &pause, &stop, &ffwd],
     );
     group(&keys, ("VIEW", "VISTA"), &[&zoom_out, &zoom_in]);
     group(&keys, ("EDIT", "MODIFICA"), &[&cut, &undo, &reset]);
@@ -1755,6 +1764,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
         (&play, Act::Play),
         (&pause, Act::Pause),
         (&stop, Act::Stop),
+        (&start, Act::Home),
         (&rew, Act::Rew),
         (&ffwd, Act::Ffwd),
         (&zoom_out, Act::ZoomOut),
@@ -1780,7 +1790,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
         ("stop", Act::Stop, Some(&stop)),
         ("rew", Act::Rew, Some(&rew)),
         ("ffwd", Act::Ffwd, Some(&ffwd)),
-        ("home", Act::Home, None),
+        ("home", Act::Home, Some(&start)),
         ("end", Act::End, None),
         ("zoom-in", Act::ZoomIn, Some(&zoom_in)),
         ("zoom-out", Act::ZoomOut, Some(&zoom_out)),
@@ -2043,6 +2053,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
             let wind = l.idle() && l.take.is_some() && t.len() > 0;
             rew.set_sensitive(wind);
             ffwd.set_sensitive(wind);
+            start.set_sensitive(l.can_play() && t.len() > 0);
             play.set_sensitive(l.can_play() && t.mode != Mode::Play);
             pause.set_sensitive(l.can_play() && (t.mode == Mode::Play || paused));
             open.set_sensitive(l.free());
@@ -2054,6 +2065,9 @@ pub fn build(app: &gtk::Application, args: &Args) {
             new.set_sensitive(l.free() && (l.take.is_some() || t.len() > 0));
         } else if t.mode != Mode::Rec {
             t.source = src.selected();
+        }
+        if live.is_none() {
+            start.set_sensitive(t.mode != Mode::Rec && t.len() > 0);
         }
         t.tick();
         let (rec_on, play_on) = (t.mode == Mode::Rec, t.mode == Mode::Play);

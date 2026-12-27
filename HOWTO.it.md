@@ -60,6 +60,8 @@ Con `falcorecorder --dir CARTELLA` registri in un'altra cartella.
   sull'uscita predefinita del sistema.
 - **OUT** regola il volume di riproduzione del solo Recorder. Un doppio
   clic lo riporta a 100%. Non cambia né la registrazione né i file salvati.
+- **INIZIO** (tasto Inizio) torna al principio. Se il brano sta suonando,
+  la riproduzione prosegue dall'inizio senza fermarsi.
 - **REW** / **FF** (Maiusc+←/→) avvolgono a velocità 8×. Lo stesso tasto
   di nuovo, oppure **STOP**, fermano il nastro dove si trova.
 - Un clic sulla forma d'onda sposta il cursore, anche in riproduzione.
@@ -136,7 +138,7 @@ così un salvataggio successivo non perde qualità.
 | Esc | Stop |
 | Maiusc+← / Maiusc+→ | Riavvolgi / avanti veloce |
 | ← / → | Sposta di un secondo |
-| Inizio / Fine | Inizio / fine |
+| Inizio / Fine | Inizio (la riproduzione continua) / fine |
 | + / − | Zoom avanti / indietro |
 | Canc, Ctrl+X | Taglia la selezione |
 | Ctrl+Z | Annulla |

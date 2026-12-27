@@ -1264,6 +1264,18 @@ mod tests {
         }
         l.set_in_db(0.);
         l.set_out_vol(1.);
+        // START while playing: back to 0, playback goes on from there.
+        l.play(&mut t);
+        wait(&mut l, &mut t, 0.8, |_| false);
+        assert!(t.pos >= 10, "playing: {}", t.pos);
+        t.seek(0);
+        l.reseek(&t);
+        assert_eq!((t.pos, t.mode), (0, Mode::Play));
+        wait(&mut l, &mut t, 0.5, |_| false);
+        assert!(l.playing() && t.mode == Mode::Play, "playback interrupted");
+        assert!((3..20).contains(&t.pos), "not from the start: {}", t.pos);
+        l.halt(&mut t);
+        t.seek(0);
         let mut l2 = Live::with_config(dir.join("rec2"), dir.join("choice2"));
         let mut t2 = Tape::empty();
         assert!(wait(&mut l2, &mut t2, 3., |l| !l.sources.is_empty()));
