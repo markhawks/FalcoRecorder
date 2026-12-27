@@ -35,7 +35,7 @@ e modifica.
    usa le impostazioni audio di GNOME o FalcoMixer.
 4. Premi **REC** (o **R**). REC lampeggia e la forma d'onda cresce.
 5. Premi **STOP** (o **R** o **Esc**). Il file è completo e si chiama
-   `Falco Recorder AAAA-MM-GG HH-MM-SS.wav`, in `Musica/Falco Recorder`.
+   `FalcoRecorder AAAA-MM-GG HH-MM-SS.wav`, in `Musica/FalcoRecorder`.
    Il pulsante ♫ nella barra in alto apre quella cartella.
 
 Con `falcorecorder --dir CARTELLA` registri in un'altra cartella.

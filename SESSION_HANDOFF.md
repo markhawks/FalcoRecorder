@@ -18,7 +18,7 @@ Avvio: `cargo run`, `cargo run -- --demo`, `cargo run -- FILE`.
 ## Stato: cosa è reale
 - **Registrazione PipeWire** di una sorgente alla volta: ingressi, "ciò che senti" (monitor delle uscite) o una singola applicazione.
   - Tutti i canali, oppure un solo canale in mono.
-  - WAV a 24 bit in `Musica/Falco Recorder`, mai sovrascritto.
+  - WAV a 24 bit in `Musica/FalcoRecorder`, mai sovrascritto.
   - File `.part` con intestazione aggiornata ogni secondo e recupero dopo un crash.
   - Arresto con file salvato se la sorgente sparisce, se il disco non tiene il passo o al limite di 4 GB.
 - **Livello prima di REC**, con un flusso PipeWire di sola misura e il pulsante LIVELLO.
@@ -62,7 +62,7 @@ Avvio: `cargo run`, `cargo run -- --demo`, `cargo run -- FILE`.
 
 ## Situazione locale a fine sessione
 - Installato `falcorecorder-0.1.0-0.2.alpha1`. Quella pubblicata è la 0.3: aggiornare con `sudo dnf upgrade ./falcorecorder-0.1.0-0.3.alpha1.fc44.x86_64.rpm`, scaricato dalla release o preso da `target/rpmbuild/RPMS/x86_64/`.
-- Le registrazioni fatte dall'utente sono in `~/Musica/Falco Recorder`: non toccarle.
+- Le registrazioni fatte dall'utente sono in `~/Musica/FalcoRecorder`: non toccarle.
 - FalcoMixer non è stato modificato.
 
 ## Prossimi passi proposti

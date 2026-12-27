@@ -21,7 +21,7 @@ Usage: falcorecorder [--dir FOLDER] [--lang en|it] [--size WIDTHxHEIGHT] [FILE]
   (no option)  record from PipeWire: inputs, outputs (what you hear), applications
   FILE         open an audio file to play and edit (WAV, MP3, FLAC, Ogg, M4A, AIFF)
   --demo       demo interface with SIMULATED audio, nothing is recorded
-  --dir        folder for recordings (default: Music/Falco Recorder)
+  --dir        folder for recordings (default: Music/FalcoRecorder)
   --list       print the sources PipeWire offers for recording and quit
   --lang       interface language for this session only (default: Settings,
                which follows FalcoMixer unless changed)
@@ -35,7 +35,7 @@ Uso: falcorecorder [--dir CARTELLA] [--lang en|it] [--size LARGHEZZAxALTEZZA] [F
   (nessuna)    registra da PipeWire: ingressi, uscite (ciò che senti), applicazioni
   FILE         apre un file audio da ascoltare e modificare (WAV, MP3, FLAC, Ogg, M4A, AIFF)
   --demo       interfaccia dimostrativa con audio SIMULATO, nulla viene registrato
-  --dir        cartella delle registrazioni (predefinita: Musica/Falco Recorder)
+  --dir        cartella delle registrazioni (predefinita: Musica/FalcoRecorder)
   --list       mostra le sorgenti registrabili offerte da PipeWire ed esce
   --lang       lingua dell'interfaccia solo per questa sessione (predefinita:
                Impostazioni, che seguono FalcoMixer se non modificate)

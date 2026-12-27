@@ -38,6 +38,9 @@ pub enum Notice {
     Nothing(Option<Stop>),
     Failed(String),
     Recovered(Vec<PathBuf>),
+    /// Recordings moved from the old "Falco Recorder" folder: how many,
+    /// and where to.
+    Moved(usize, PathBuf),
     NoSource,
     /// Opening, saving or playing a file went wrong.
     Error(String),
@@ -193,10 +196,78 @@ pub fn accent(k: Kind) -> u8 {
     }
 }
 
-pub fn default_dir() -> PathBuf {
+fn music_dir() -> PathBuf {
     glib::user_special_dir(glib::UserDirectory::Music)
         .unwrap_or_else(|| glib::home_dir().join("Music"))
-        .join("Falco Recorder")
+}
+
+pub fn default_dir() -> PathBuf {
+    music_dir().join("FalcoRecorder")
+}
+
+/// Name of new recordings, before the date and time.
+pub const PREFIX: &str = "FalcoRecorder ";
+/// Folder and file names before the program was called FalcoRecorder.
+const OLD_DIR: &str = "Falco Recorder";
+const OLD_PREFIX: &str = "Falco Recorder ";
+
+/// Move the recordings of the old default folder (Music/Falco Recorder)
+/// into the new one, renaming "Falco Recorder …" files "FalcoRecorder …".
+/// Nothing is ever overwritten or deleted: a name already taken gets a
+/// number, and anything that cannot be moved stays where it was.
+pub fn migrate_default() -> io::Result<usize> {
+    migrate(&music_dir().join(OLD_DIR), &default_dir())
+}
+
+fn migrate(old: &Path, new: &Path) -> io::Result<usize> {
+    // Only a real folder, never a link.
+    if !old.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+        return Ok(0);
+    }
+    // Finish interrupted recordings first; one still being written (by
+    // another FalcoRecorder) leaves the whole folder for a later start.
+    let _ = wav::recover(old, " (recovered)");
+    let busy = std::fs::read_dir(old)?
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().ends_with(".wav.part"));
+    if busy {
+        return Ok(0);
+    }
+    let new_name = |name: &str| match name.strip_prefix(OLD_PREFIX) {
+        Some(rest) => format!("{PREFIX}{rest}"),
+        None => name.to_string(),
+    };
+    let mut moved = 0;
+    if new.symlink_metadata().is_err() {
+        // The usual case: one rename of the whole folder.
+        std::fs::rename(old, new)?;
+        for e in std::fs::read_dir(new)?.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            moved += 1;
+            let to = new.join(new_name(&name));
+            if to != e.path() && to.symlink_metadata().is_err() {
+                let _ = std::fs::rename(e.path(), to);
+            }
+        }
+        return Ok(moved);
+    }
+    // Both exist: move entry by entry.
+    for e in std::fs::read_dir(old)?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let mut to = new.join(new_name(&name));
+        if to.symlink_metadata().is_ok() {
+            if !name.ends_with(".wav") {
+                continue;
+            }
+            to = wav::free_name(&to);
+        }
+        if std::fs::rename(e.path(), &to).is_ok() {
+            moved += 1;
+        }
+    }
+    // Removed only when empty.
+    let _ = std::fs::remove_dir(old);
+    Ok(moved)
 }
 
 impl Live {
@@ -682,7 +753,7 @@ impl Live {
             .and_then(|d| d.format("%Y-%m-%d %H-%M-%S"))
             .map(|s| s.to_string())
             .unwrap_or_else(|_| "recording".into());
-        let (file, part) = match wav::create(&self.dir, &format!("Falco Recorder {stamp}")) {
+        let (file, part) = match wav::create(&self.dir, &format!("{PREFIX}{stamp}")) {
             Ok(f) => f,
             Err(e) => {
                 self.notice = Some(Notice::Failed(format!("{}: {e}", self.dir.display())));
@@ -904,6 +975,59 @@ mod tests {
     //! for half a second, deleting that file.
     use super::*;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn moves_the_old_folder() {
+        let base = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target/migrate-test"));
+        let _ = std::fs::remove_dir_all(&base);
+        let (old, new) = (base.join("Falco Recorder"), base.join("FalcoRecorder"));
+        // Nothing to do without the old folder.
+        std::fs::create_dir_all(&base).unwrap();
+        assert_eq!(migrate(&old, &new).unwrap(), 0);
+        assert!(!new.exists());
+        // Only the old folder: renamed whole, files renamed.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("Falco Recorder 2026-12-27 15-07-00.wav"), b"a").unwrap();
+        std::fs::write(old.join("mine.wav"), b"b").unwrap();
+        assert_eq!(migrate(&old, &new).unwrap(), 2);
+        assert!(!old.exists());
+        assert_eq!(
+            std::fs::read(new.join("FalcoRecorder 2026-12-27 15-07-00.wav")).unwrap(),
+            b"a"
+        );
+        assert_eq!(std::fs::read(new.join("mine.wav")).unwrap(), b"b");
+        // Both folders: same names get a number, nothing is overwritten.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("Falco Recorder 2026-12-27 15-07-00.wav"), b"c").unwrap();
+        std::fs::write(old.join("notes.txt"), b"d").unwrap();
+        std::fs::write(new.join("notes.txt"), b"e").unwrap();
+        assert_eq!(migrate(&old, &new).unwrap(), 1);
+        assert_eq!(
+            std::fs::read(new.join("FalcoRecorder 2026-12-27 15-07-00.wav")).unwrap(),
+            b"a"
+        );
+        assert_eq!(
+            std::fs::read(new.join("FalcoRecorder 2026-12-27 15-07-00 (2).wav")).unwrap(),
+            b"c"
+        );
+        // A file that cannot move keeps the old folder.
+        assert_eq!(std::fs::read(old.join("notes.txt")).unwrap(), b"d");
+        assert_eq!(std::fs::read(new.join("notes.txt")).unwrap(), b"e");
+        // A recording in progress elsewhere (locked part): left alone.
+        std::fs::remove_file(old.join("notes.txt")).unwrap();
+        let part = old.join("Falco Recorder live.wav.part");
+        let f = std::fs::File::create(&part).unwrap();
+        f.lock().unwrap();
+        assert_eq!(migrate(&old, &new).unwrap(), 0);
+        assert!(part.exists());
+        drop(f);
+        std::fs::remove_file(&part).unwrap();
+        // A link named like the old folder is never followed.
+        std::fs::remove_dir(&old).unwrap();
+        std::os::unix::fs::symlink(&new, &old).unwrap();
+        assert_eq!(migrate(&old, &base.join("other")).unwrap(), 0);
+        assert!(!base.join("other").exists());
+    }
 
     #[test]
     fn level_curves() {

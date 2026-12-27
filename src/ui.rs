@@ -613,6 +613,17 @@ fn live_status(l: &Live) -> (String, bool) {
             false,
         ),
         Some(Notice::Error(e)) => (format!("{} {e}", tr("Error:", "Errore:")), true),
+        Some(Notice::Moved(n, dir)) => (
+            format!(
+                "{} {n} · {}",
+                tr(
+                    "Recordings moved from \"Falco Recorder\" to",
+                    "Registrazioni spostate da \"Falco Recorder\" a"
+                ),
+                dir.display()
+            ),
+            false,
+        ),
         Some(Notice::Recovered(v)) => (
             format!(
                 "{} {} · {}",
@@ -775,9 +786,30 @@ pub fn build(app: &gtk::Application, args: &Args) {
     let ctx = Rc::new(Ctx {
         tape: RefCell::new(if demo { Tape::new() } else { Tape::empty() }),
         live: (!demo).then(|| {
-            RefCell::new(Live::new(
-                args.dir.clone().unwrap_or_else(live::default_dir),
-            ))
+            // The folder was "Falco Recorder" before: move its recordings.
+            let moved = if args.dir.is_none() {
+                live::migrate_default()
+            } else {
+                Ok(0)
+            };
+            let dir = args.dir.clone().unwrap_or_else(live::default_dir);
+            let mut l = Live::new(dir.clone());
+            match moved {
+                Ok(0) => {}
+                Ok(n) if l.notice.is_none() => l.notice = Some(Notice::Moved(n, dir)),
+                Ok(_) => {}
+                Err(e) if l.notice.is_none() => {
+                    l.notice = Some(Notice::Error(format!(
+                        "{}: {e}",
+                        tr(
+                            "moving the recordings to the FalcoRecorder folder",
+                            "spostamento delle registrazioni nella cartella FalcoRecorder"
+                        )
+                    )))
+                }
+                Err(_) => {}
+            }
+            RefCell::new(l)
         }),
     });
     if let (Some(f), Some(l)) = (&args.open, &ctx.live) {

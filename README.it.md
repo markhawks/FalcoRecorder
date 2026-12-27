@@ -34,7 +34,8 @@ nulla). In File puoi usare **Apri con → FalcoRecorder** sui file audio.
   della sorgente oppure un solo canale in mono. All'inizio è scelto l'ingresso
   predefinito del sistema, poi l'ultima sorgente usata.
 - **File al sicuro.** Le registrazioni sono WAV a 24 bit, salvate
-  automaticamente in `~/Musica/Falco Recorder` e mai sovrascritte. Durante la
+  automaticamente in `~/Musica/FalcoRecorder` e mai sovrascritte (la vecchia cartella `Falco Recorder` viene spostata lì
+  al primo avvio). Durante la
   registrazione il file è un `.wav.part` con l'intestazione aggiornata ogni
   secondo. Se la sorgente sparisce, il disco non tiene il passo o il
   programma si chiude male, l'audio già acquisito resta e viene recuperato

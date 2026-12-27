@@ -35,7 +35,7 @@ transport, view and edit keys.
    GNOME's sound settings or FalcoMixer.
 4. Press **REC** (or **R**). REC blinks and the waveform grows.
 5. Press **STOP** (or **R** or **Esc**). The file is complete and named
-   `Falco Recorder YYYY-MM-DD HH-MM-SS.wav` in `Music/Falco Recorder`.
+   `FalcoRecorder YYYY-MM-DD HH-MM-SS.wav` in `Music/FalcoRecorder`.
    The ♫ button in the top bar opens that folder.
 
 Use `falcorecorder --dir FOLDER` to record into another folder.

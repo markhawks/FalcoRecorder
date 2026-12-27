@@ -34,7 +34,8 @@ Audio files can be opened with **Open with → FalcoRecorder** in Files.
   channel as mono. The system's default input is selected first, then your
   last choice.
 - **Safe files.** Recordings are 24-bit WAV, saved automatically in
-  `~/Music/Falco Recorder` and never overwritten. While recording, the file is
+  `~/Music/FalcoRecorder` and never overwritten (the old `Falco Recorder` folder is moved there on the
+  first start). While recording, the file is
   kept as `.wav.part` with its header updated every second. If the source
   disappears, the disk is too slow or the program crashes, the audio already
   captured is kept, and it is recovered on the next start.
