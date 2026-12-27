@@ -170,7 +170,16 @@ pub struct Live {
     /// Playback volume, 0 to 1 as the slider shows it.
     pub out_vol: f64,
     in_gain: std::sync::Arc<pw::Gain>,
-    out_gain: std::sync::Arc<pw::Gain>,
+    /// Output gains, left and right: volume, balance and mute together.
+    out_gains: [std::sync::Arc<pw::Gain>; 2],
+    /// Balance, −1 (left only) to +1 (right only).
+    pub balance: f64,
+    /// Mutes: what is recorded becomes silence, what is played is not
+    /// heard. Not kept between runs, so a session never starts muted.
+    pub in_mute: bool,
+    pub out_mute: bool,
+    /// Output meter, left and right, with a gentle fall.
+    out_level: [f64; 2],
     levels_file: PathBuf,
 }
 
@@ -181,6 +190,17 @@ pub const IN_DB: std::ops::RangeInclusive<f64> = -30.0..=20.0;
 /// loudness (as GNOME's volume does).
 pub fn volume_gain(v: f64) -> f32 {
     v.clamp(0., 1.).powi(3) as f32
+}
+
+/// Left and right output gains: volume, then balance (the far side is
+/// turned down, the near side stays), then mute.
+pub fn out_gains(vol: f64, balance: f64, mute: bool) -> [f32; 2] {
+    if mute {
+        return [0.; 2];
+    }
+    let v = volume_gain(vol);
+    let b = balance.clamp(-1., 1.) as f32;
+    [v * (1. - b).min(1.), v * (1. + b).min(1.)]
 }
 
 pub fn db_gain(db: f64) -> f32 {
@@ -303,6 +323,11 @@ impl Live {
             .flatten()
             .filter(|x| x.is_finite())
             .map_or(1., |x| x.clamp(0., 1.));
+        let balance = l
+            .next()
+            .flatten()
+            .filter(|x| x.is_finite())
+            .map_or(0., |x| x.clamp(-1., 1.));
         let (ok, failed): (Vec<_>, Vec<_>) = wav::recover(&dir, " (recovered)")
             .into_iter()
             .partition(Result::is_ok);
@@ -341,7 +366,14 @@ impl Live {
             in_db,
             out_vol,
             in_gain: pw::Gain::new(db_gain(in_db)),
-            out_gain: pw::Gain::new(volume_gain(out_vol)),
+            out_gains: {
+                let [l, r] = out_gains(out_vol, balance, false);
+                [pw::Gain::new(l), pw::Gain::new(r)]
+            },
+            balance,
+            in_mute: false,
+            out_mute: false,
+            out_level: [0.; 2],
             levels_file,
         }
     }
@@ -397,14 +429,47 @@ impl Live {
     /// Recording level in dB; applies at once, also during REC.
     pub fn set_in_db(&mut self, db: f64) {
         self.in_db = db.clamp(*IN_DB.start(), *IN_DB.end());
-        self.in_gain.set(db_gain(self.in_db));
+        self.apply_in();
         self.save_levels();
+    }
+    pub fn set_in_mute(&mut self, on: bool) {
+        self.in_mute = on;
+        self.apply_in();
+    }
+    fn apply_in(&self) {
+        self.in_gain.set(if self.in_mute {
+            0.
+        } else {
+            db_gain(self.in_db)
+        });
     }
     /// Playback volume (slider position 0–1); applies at once.
     pub fn set_out_vol(&mut self, v: f64) {
         self.out_vol = v.clamp(0., 1.);
-        self.out_gain.set(volume_gain(self.out_vol));
+        self.apply_out();
         self.save_levels();
+    }
+    /// Balance −1 (left) … +1 (right); applies at once.
+    pub fn set_balance(&mut self, b: f64) {
+        self.balance = b.clamp(-1., 1.);
+        self.apply_out();
+        self.save_levels();
+    }
+    pub fn set_out_mute(&mut self, on: bool) {
+        self.out_mute = on;
+        self.apply_out();
+    }
+    fn apply_out(&self) {
+        let g = out_gains(self.out_vol, self.balance, self.out_mute);
+        self.out_gains[0].set(g[0]);
+        self.out_gains[1].set(g[1]);
+    }
+    /// Output meter for the display, left and right (call once per frame).
+    pub fn out_meter(&mut self) -> [f64; 2] {
+        for v in &mut self.out_level {
+            *v *= 0.85;
+        }
+        self.out_level
     }
     fn save_levels(&self) {
         if let Some(dir) = self.levels_file.parent() {
@@ -412,7 +477,7 @@ impl Live {
         }
         let _ = glib::file_set_contents(
             &self.levels_file,
-            format!("{} {}\n", self.in_db, self.out_vol).as_bytes(),
+            format!("{} {} {}\n", self.in_db, self.out_vol, self.balance).as_bytes(),
         );
     }
     /// The level stream is running.
@@ -525,7 +590,7 @@ impl Live {
             segments: take.segments.clone(),
             from: take.frame(tape.pos),
             target: self.play_target.clone(),
-            volume: self.out_gain.clone(),
+            gains: self.out_gains.clone(),
         })));
     }
     pub fn pause(&mut self, tape: &mut Tape) {
@@ -820,6 +885,11 @@ impl Live {
                         tape.show(t.pos(frame));
                     }
                 }
+                Event::OutPeak(s, l, r) if Some(s) == self.play => {
+                    let lv = &mut self.out_level;
+                    lv[0] = lv[0].max(f64::from(l));
+                    lv[1] = lv[1].max(f64::from(r));
+                }
                 Event::PlayEnded(s) if Some(s) == self.play => {
                     self.silence();
                     let end = tape.len();
@@ -1039,6 +1109,11 @@ mod tests {
         assert_eq!(volume_gain(0.), 0.);
         assert!((volume_gain(0.5) - 0.125).abs() < 1e-6);
         assert_eq!(volume_gain(2.), 1.);
+        assert_eq!(out_gains(1., 0., false), [1., 1.]);
+        assert_eq!(out_gains(1., -1., false), [1., 0.], "left only");
+        assert_eq!(out_gains(1., 0.5, false), [0.5, 1.]);
+        assert_eq!(out_gains(1., 0.3, true), [0., 0.], "muted");
+        assert_eq!(out_gains(0.5, 0., false), [0.125, 0.125]);
     }
 
     fn base() -> PathBuf {
@@ -1274,6 +1349,28 @@ mod tests {
         wait(&mut l, &mut t, 0.5, |_| false);
         assert!(l.playing() && t.mode == Mode::Play, "playback interrupted");
         assert!((3..20).contains(&t.pos), "not from the start: {}", t.pos);
+        // Output meter: the tone (left channel only) shows on the left.
+        let mut seen = [0f64; 2];
+        let until = Instant::now() + Duration::from_millis(400);
+        while Instant::now() < until {
+            l.poll(&mut t);
+            let m = l.out_meter();
+            seen = [seen[0].max(m[0]), seen[1].max(m[1])];
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(seen[0] > 0.3 && seen[1] < 0.05, "output meter {seen:?}");
+        // Mute on the fly: the meter falls, playback goes on.
+        l.set_out_mute(true);
+        let until = Instant::now() + Duration::from_millis(600);
+        let mut last = [1f64; 2];
+        while Instant::now() < until {
+            l.poll(&mut t);
+            last = l.out_meter();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(last[0] < 0.01, "muted output still heard: {last:?}");
+        assert!(l.playing() && t.mode == Mode::Play);
+        l.set_out_mute(false);
         l.halt(&mut t);
         t.seek(0);
         let mut l2 = Live::with_config(dir.join("rec2"), dir.join("choice2"));

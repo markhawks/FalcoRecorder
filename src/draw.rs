@@ -234,6 +234,23 @@ pub fn overview(t: &Tape, c: &Context, w: f64, h: f64) {
 /// Horizontal LED meter, dBFS -60..0, 40 segments of 1.5 dB with
 /// green / amber from -12 dB / red from -3 dB, a peak-hold segment and,
 /// when there is room, a dB scale aligned with the segments.
+/// Two thin meters, left over right, each with its letter.
+pub fn stereo(c: &Context, w: f64, h: f64, left: f64, right: f64) {
+    let lw = 12.;
+    let row = (h - 2.) / 2.;
+    c.select_font_face("sans-serif", FontSlant::Normal, FontWeight::Bold);
+    c.set_font_size(9.);
+    for (i, (name, v)) in [("L", left), ("R", right)].into_iter().enumerate() {
+        let y = i as f64 * (row + 2.);
+        ink(c, 0xaabdc1, 1.);
+        text(c, 1., y + row / 2. + 3., name);
+        let _ = c.save();
+        c.translate(lw, y);
+        meter(c, w - lw, row, v, 0.);
+        let _ = c.restore();
+    }
+}
+
 pub fn meter(c: &Context, w: f64, h: f64, peak: f64, hold: f64) {
     const N: i32 = 40;
     let scale = h >= 28.;

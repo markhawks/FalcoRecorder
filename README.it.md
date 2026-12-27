@@ -42,9 +42,10 @@ nulla). In File puoi usare **Apri con → FalcoRecorder** sui file audio.
   all'avvio successivo.
 - **Livello prima di REC.** Il meter mostra la sorgente scelta prima di
   registrare. Si spegne con **LIVELLO**.
-- **Livello di registrazione e volume di ascolto.** **IN** regola il
+- **Livello di registrazione, volume di ascolto e bilanciamento.** **IN** regola il
   guadagno di ciò che registri, da −30 a +20 dB. **OUT** regola il volume di
-  riproduzione del Recorder. Sono entrambi del Recorder: il volume del
+  riproduzione del Recorder, con bilanciamento **BAL**, meter d'uscita
+  stereo L/R e pulsanti mute per entrambi. Sono tutti del Recorder: il volume del
   dispositivo resta a GNOME o a FalcoMixer.
 - **Comandi da piastra.** INIZIO, REW, REC, PLAY, PAUSA, STOP, FF. La cassetta gira
   in riproduzione e avvolgimento, REC lampeggia durante la registrazione.

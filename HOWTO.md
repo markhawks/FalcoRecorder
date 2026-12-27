@@ -60,6 +60,13 @@ Use `falcorecorder --dir FOLDER` to record into another folder.
   system's default output.
 - **OUT** sets the playback volume of the Recorder only. A double click
   resets it to 100%. It changes neither the recording nor saved files.
+- **BAL** balances playback between left and right (double click: centre).
+  A mono file plays on both sides.
+- The **L/R meter** under OUT shows what you hear, after volume, balance and
+  mute.
+- The **mute buttons** next to IN and OUT act at once. A muted source
+  records silence and the recording goes on. Muted playback goes on without
+  being heard. Mutes are not kept when you close the program.
 - **START** (Home) goes back to the beginning. While playing, playback
   carries on from the start without stopping.
 - **REW** / **FF** (Shift+←/→) wind at 8× speed. Press the same key again

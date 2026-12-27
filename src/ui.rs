@@ -48,6 +48,8 @@ const CSS: &str = "
 .face .levels scale slider {min-width:12px;min-height:12px;margin:-5px;background:#d8e4e2;border-radius:6px;box-shadow:none;border:none;}
 .face .levels scale:disabled highlight {background:#3a4a4c;}
 .face .levels .level-value {font-family:monospace;font-size:12px;color:#9fe9df;}
+.face .levels button.mute {min-height:22px;min-width:26px;padding:0 4px;}
+.face .levels button.mute:checked {background:#c0392b;color:#fff;}
 .screen scrollbar.take-scroll {background:#0b1416;border-top:1px solid #1d2c2f;}
 .screen scrollbar.take-scroll slider {min-height:8px;min-width:40px;background:#16e7dd;opacity:0.55;border-radius:4px;}
 .screen scrollbar.take-scroll slider:hover {opacity:0.85;}
@@ -1429,16 +1431,161 @@ pub fn build(app: &gtk::Application, args: &Args) {
             "Volume di riproduzione",
         ))])
     });
+    // Mutes, on the fly: recording and playback go on.
+    // The icon shows the state: open, or muted (red).
+    let mute = |icons: (&'static str, &'static str),
+                tips: (&'static str, &'static str),
+                name: (&'static str, &'static str)| {
+        let b = gtk::ToggleButton::new();
+        b.set_icon_name(icons.0);
+        b.connect_toggled(move |b| b.set_icon_name(if b.is_active() { icons.1 } else { icons.0 }));
+        b.add_css_class("mute");
+        b.set_valign(gtk::Align::Center);
+        tip(&b, tips);
+        i18n::bind(&b, move |w| {
+            w.update_property(&[gtk::accessible::Property::Label(tr(name.0, name.1))])
+        });
+        b
+    };
+    let in_mute = mute(
+        (
+            "audio-input-microphone-symbolic",
+            "microphone-sensitivity-muted-symbolic",
+        ),
+        (
+            "Mute the source: what is recorded becomes silence, the recording goes on",
+            "Muta la sorgente: ciò che si registra diventa silenzio, la registrazione continua",
+        ),
+        ("Mute source", "Muta sorgente"),
+    );
+    let out_mute = mute(
+        ("audio-volume-high-symbolic", "audio-volume-muted-symbolic"),
+        (
+            "Mute playback: nothing is heard, playback goes on",
+            "Muta la riproduzione: non si sente nulla, la riproduzione continua",
+        ),
+        ("Mute playback", "Muta riproduzione"),
+    );
     levels.append(&text(("IN", "IN"), "legend"));
     levels.append(&in_scale);
     levels.append(&in_value);
+    levels.append(&in_mute);
     let gap = gtk::Box::new(Horizontal, 0);
     gap.set_width_request(6);
     levels.append(&gap);
     levels.append(&text(("OUT", "OUT"), "legend"));
     levels.append(&out_scale);
     levels.append(&out_value);
+    levels.append(&out_mute);
     source.append(&levels);
+    // Row 4: stereo output meter and balance.
+    let out_row = gtk::Box::new(Horizontal, 8);
+    out_row.add_css_class("levels");
+    let c = ctx.clone();
+    let out_meter = area(
+        22,
+        (
+            "Output level, left and right",
+            "Livello d'uscita, sinistro e destro",
+        ),
+        move |cr, w, h| {
+            let lv = match &c.live {
+                Some(l) => l.borrow_mut().out_meter(),
+                None => {
+                    let t = c.tape.borrow();
+                    let v = if t.mode == Mode::Play { t.meter() } else { 0. };
+                    [v, v]
+                }
+            };
+            draw::stereo(cr, w, h, lv[0], lv[1])
+        },
+    );
+    out_meter.set_hexpand(true);
+    tip(
+        &out_meter,
+        (
+            "What you hear: playback after volume, balance and mute, left and right. A mono file plays on both sides.",
+            "Ciò che senti: la riproduzione dopo volume, bilanciamento e mute, sinistra e destra. Un file mono suona su entrambi i lati.",
+        ),
+    );
+    let bal_scale = gtk::Scale::with_range(Horizontal, -1., 1., 0.02);
+    bal_scale.set_draw_value(false);
+    bal_scale.set_width_request(110);
+    bal_scale.set_valign(gtk::Align::Center);
+    bal_scale.add_css_class("balance");
+    let bal_value = label("", "level-value");
+    bal_value.set_width_chars(4);
+    bal_value.set_xalign(1.);
+    let show_bal = {
+        let v = bal_value.clone();
+        move |b: f64| {
+            let n = (b.abs() * 100.).round();
+            v.set_text(&if n == 0. {
+                "C".to_string()
+            } else {
+                format!("{}{n}", if b < 0. { "L" } else { "R" })
+            })
+        }
+    };
+    tip(
+        &bal_scale,
+        (
+            "Balance of playback between left and right (double click: centre). It does not change what is recorded or saved.",
+            "Bilanciamento della riproduzione fra sinistra e destra (doppio clic: centro). Non cambia ciò che viene registrato o salvato.",
+        ),
+    );
+    i18n::bind(&bal_scale, |w| {
+        w.update_property(&[gtk::accessible::Property::Label(tr(
+            "Balance",
+            "Bilanciamento",
+        ))])
+    });
+    if let Some(l) = &ctx.live {
+        let l = l.borrow();
+        bal_scale.set_value(l.balance);
+    } else {
+        bal_scale.set_value(0.);
+        for w in [
+            bal_scale.upcast_ref::<gtk::Widget>(),
+            in_mute.upcast_ref(),
+            out_mute.upcast_ref(),
+        ] {
+            w.set_sensitive(false);
+        }
+    }
+    show_bal(bal_scale.value());
+    let c = ctx.clone();
+    bal_scale.connect_value_changed(move |s| {
+        show_bal(s.value());
+        if let Some(l) = &c.live {
+            l.borrow_mut().set_balance(s.value());
+        }
+    });
+    let click = gtk::GestureClick::new();
+    let w = bal_scale.clone();
+    click.connect_pressed(move |_, n, _, _| {
+        if n == 2 {
+            w.set_value(0.);
+        }
+    });
+    bal_scale.add_controller(click);
+    let c = ctx.clone();
+    in_mute.connect_toggled(move |b| {
+        if let Some(l) = &c.live {
+            l.borrow_mut().set_in_mute(b.is_active());
+        }
+    });
+    let c = ctx.clone();
+    out_mute.connect_toggled(move |b| {
+        if let Some(l) = &c.live {
+            l.borrow_mut().set_out_mute(b.is_active());
+        }
+    });
+    out_row.append(&out_meter);
+    out_row.append(&text(("BAL", "BAL"), "legend"));
+    out_row.append(&bal_scale);
+    out_row.append(&bal_value);
+    source.append(&out_row);
     faces.append(&source);
 
     // Waveform screen and overview.
@@ -2200,7 +2347,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
             }
             scrollbar.set_sensitive(len > span);
         }
-        for a in [&wave, &overview, &meter, &led, &cassette] {
+        for a in [&wave, &overview, &meter, &out_meter, &led, &cassette] {
             a.queue_draw();
         }
         glib::ControlFlow::Continue

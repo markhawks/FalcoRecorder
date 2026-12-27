@@ -78,8 +78,9 @@ pub struct Play {
     pub from: u64,
     /// Output `node.name`; `None` is the default output.
     pub target: Option<String>,
-    /// Playback volume, 0 to 1.
-    pub volume: std::sync::Arc<Gain>,
+    /// Output gains, left and right (volume, balance and mute together).
+    /// Channels of the file alternate left, right; a mono file plays on both.
+    pub gains: [std::sync::Arc<Gain>; 2],
 }
 
 pub enum Cmd {
@@ -119,6 +120,8 @@ pub enum Event {
     Playing(u32, u64),
     /// Playback reached the end of the file.
     PlayEnded(u32),
+    /// Output peaks of what is heard, left and right, about 25 times a second.
+    OutPeak(u32, f32, f32),
     PlayFailed(u32, String),
     /// PipeWire is unreachable or the connection was lost.
     Fatal(String),
@@ -478,14 +481,21 @@ struct PlayData {
     frame: u64,
     buf: Vec<f32>,
     done: bool,
-    volume: std::sync::Arc<Gain>,
+    gains: [std::sync::Arc<Gain>; 2],
+    /// Channels sent to PipeWire: the file's, or 2 for a mono file.
+    out_ch: usize,
+    out: Vec<f32>,
+    per_peak: usize,
+    counted: usize,
+    peaks: [f32; 2],
 }
 
 impl PlayData {
     /// Fill `out` with interleaved f32 bytes; returns the bytes written.
     fn fill(&mut self, out: &mut [u8], requested: usize) -> usize {
         let ch = usize::from(self.reader.info().channels);
-        let stride = 4 * ch;
+        let oc = self.out_ch;
+        let stride = 4 * oc;
         let mut frames = out.len() / stride;
         if requested > 0 {
             frames = frames.min(requested);
@@ -511,14 +521,33 @@ impl PlayData {
         };
         // Silence after the end, until the GTK side stops the stream.
         self.buf[got * ch..].fill(0.);
-        let v = self.volume.get();
-        if v != 1. {
-            for x in &mut self.buf[..got * ch] {
-                *x *= v;
+        let g = [self.gains[0].get(), self.gains[1].get()];
+        self.out.clear();
+        for f in self.buf.chunks_exact(ch) {
+            if ch == 1 {
+                self.out.extend([f[0] * g[0], f[0] * g[1]]);
+            } else {
+                self.out
+                    .extend(f.iter().enumerate().map(|(i, x)| x * g[i % 2]));
             }
         }
-        for (o, x) in out.as_chunks_mut::<4>().0.iter_mut().zip(&self.buf) {
+        for (o, x) in out.as_chunks_mut::<4>().0.iter_mut().zip(&self.out) {
             *o = x.to_le_bytes();
+        }
+        // What is heard, per side, for the output meter.
+        for f in self.out.chunks_exact(oc).take(got) {
+            for (i, x) in f.iter().enumerate() {
+                let p = &mut self.peaks[i % 2];
+                *p = p.max(x.abs());
+            }
+            self.counted += 1;
+            if self.counted >= self.per_peak {
+                let _ =
+                    self.events
+                        .send(Event::OutPeak(self.session, self.peaks[0], self.peaks[1]));
+                self.counted = 0;
+                self.peaks = [0.; 2];
+            }
         }
         self.frame += got as u64;
         if got > 0 {
@@ -561,7 +590,12 @@ fn play(core: &pw::core::CoreRc, p: &Play, tx: &mpsc::Sender<Event>) -> Result<P
         events: tx.clone(),
         buf: vec![],
         done: false,
-        volume: p.volume.clone(),
+        gains: p.gains.clone(),
+        out_ch: usize::from(channels).max(2),
+        out: vec![],
+        per_peak: (rate / crate::demo::RATE as u32).max(1) as usize,
+        counted: 0,
+        peaks: [0.; 2],
     };
     let listener = stream
         .add_local_listener_with_user_data(data)
@@ -579,7 +613,7 @@ fn play(core: &pw::core::CoreRc, p: &Play, tx: &mpsc::Sender<Event>) -> Result<P
             let Some(data) = buffer.datas_mut().first_mut() else {
                 return;
             };
-            let ch = i32::from(d.reader.info().channels);
+            let ch = d.out_ch as i32;
             let written = match data.data() {
                 Some(out) => d.fill(out, requested),
                 None => return,
@@ -595,10 +629,11 @@ fn play(core: &pw::core::CoreRc, p: &Play, tx: &mpsc::Sender<Event>) -> Result<P
     let mut info = spa::param::audio::AudioInfoRaw::new();
     info.set_format(spa::param::audio::AudioFormat::F32LE);
     info.set_rate(rate);
+    // A mono file plays on both sides, so balance and the stereo meter work.
+    let channels = channels.max(2);
     info.set_channels(u32::from(channels));
     let mut position = [0u32; spa::sys::SPA_AUDIO_MAX_CHANNELS as usize];
     match channels {
-        1 => position[0] = spa::sys::SPA_AUDIO_CHANNEL_MONO,
         2 => {
             position[0] = spa::sys::SPA_AUDIO_CHANNEL_FL;
             position[1] = spa::sys::SPA_AUDIO_CHANNEL_FR;
@@ -848,6 +883,60 @@ mod tests {
         );
         assert_eq!(default_name("{}"), None);
     }
+    #[test]
+    fn playback_is_stereo_with_balance_and_meter() {
+        let dir =
+            std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/target/play-test"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Mono, 8 frames of 0.5 at 1000 Hz: 40 frames per meter reading.
+        let path = dir.join("mono.wav");
+        let mut b = wav::float_header(1000, 1, 8 * 4).to_vec();
+        for _ in 0..8 {
+            b.extend(0.5f32.to_le_bytes());
+        }
+        std::fs::write(&path, b).unwrap();
+        let (events, ev_rx) = mpsc::channel();
+        let gains = [Gain::new(1.), Gain::new(0.5)];
+        let mut d = PlayData {
+            session: 7,
+            reader: wav::Edited::open(&path, &[(0, 8)]).unwrap(),
+            events,
+            frame: 0,
+            buf: vec![],
+            done: false,
+            gains: gains.clone(),
+            out_ch: 2,
+            out: vec![],
+            per_peak: 4,
+            counted: 0,
+            peaks: [0.; 2],
+        };
+        let mut out = vec![0u8; 4 * 2 * 4];
+        assert_eq!(d.fill(&mut out, 0), 32, "4 stereo frames");
+        let got: Vec<f32> = out
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect();
+        assert_eq!(got, [0.5, 0.25, 0.5, 0.25, 0.5, 0.25, 0.5, 0.25]);
+        let peaks: Vec<_> = ev_rx
+            .try_iter()
+            .filter_map(|e| match e {
+                Event::OutPeak(7, l, r) => Some((l, r)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(peaks, [(0.5, 0.25)]);
+        // Muted on the fly: silence, playback goes on.
+        gains[0].set(0.);
+        gains[1].set(0.);
+        d.fill(&mut out, 0);
+        assert!(out.iter().all(|&b| b == 0));
+        assert_eq!(d.frame, 8, "still playing");
+    }
+
     #[test]
     fn recording_level_scales_and_clips() {
         let (sink, wav_rx) = mpsc::sync_channel(4);

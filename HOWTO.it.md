@@ -60,6 +60,14 @@ Con `falcorecorder --dir CARTELLA` registri in un'altra cartella.
   sull'uscita predefinita del sistema.
 - **OUT** regola il volume di riproduzione del solo Recorder. Un doppio
   clic lo riporta a 100%. Non cambia né la registrazione né i file salvati.
+- **BAL** bilancia la riproduzione fra sinistra e destra (doppio clic:
+  centro). Un file mono suona su entrambi i lati.
+- Il **meter L/R** sotto OUT mostra ciò che senti, dopo volume,
+  bilanciamento e mute.
+- I **pulsanti mute** accanto a IN e OUT agiscono subito. Con la sorgente
+  mutata si registra silenzio e la registrazione continua. Con la
+  riproduzione mutata il brano va avanti senza sentirsi. I mute non vengono
+  ricordati alla chiusura del programma.
 - **INIZIO** (tasto Inizio) torna al principio. Se il brano sta suonando,
   la riproduzione prosegue dall'inizio senza fermarsi.
 - **REW** / **FF** (Maiusc+←/→) avvolgono a velocità 8×. Lo stesso tasto
