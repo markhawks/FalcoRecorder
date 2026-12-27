@@ -23,6 +23,8 @@ the look of FalcoMixer.
 %autosetup -n %{name}-%{version}
 
 %build
+# Shown in About, next to the version.
+export FALCORECORDER_RPM=%{version}-%{release}
 cargo build --frozen --release
 
 %install

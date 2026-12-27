@@ -854,8 +854,18 @@ pub fn build(app: &gtk::Application, args: &Args) {
     i18n::bind(&companion, |w| {
         w.set_text(tr("Companion to FalcoMixer", "Compagno di FalcoMixer"))
     });
+    // The package build, as `rpm -q falcorecorder` shows it.
+    let build = gtk::Label::new(None);
+    build.add_css_class("dim-label");
+    i18n::bind(&build, |w| {
+        w.set_text(&match option_env!("FALCORECORDER_RPM") {
+            Some(r) => format!("{} {r}", tr("Package", "Pacchetto")),
+            None => tr("Development build", "Build di sviluppo").to_string(),
+        })
+    });
     details.append(&title);
     details.append(&version);
+    details.append(&build);
     details.append(&edition);
     details.append(&companion);
     details.append(&gtk::Label::new(Some("AGPL-3.0-or-later")));
