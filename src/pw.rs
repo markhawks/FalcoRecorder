@@ -15,7 +15,7 @@ use std::{
 };
 
 /// Node name and application name of Recorder's own streams.
-pub const APP_NAME: &str = "Falco Recorder";
+pub const APP_NAME: &str = "FalcoRecorder";
 pub const APP_ID: &str = "io.github.markhawks.FalcoRecorder";
 const NODE_PREFIX: &str = "falcorecorder";
 

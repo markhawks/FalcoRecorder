@@ -12,7 +12,7 @@ Requires: gtk4 >= 4.10
 Requires: pipewire
 
 %description
-Falco Recorder records one PipeWire source at a time (an input, what an
+FalcoRecorder records one PipeWire source at a time (an input, what an
 output plays, or a single application) into 24-bit WAV files that survive
 crashes and disconnections. It shows the level before recording, plays the
 take back, opens audio files (WAV, MP3, FLAC, Ogg, M4A, AIFF), cuts and
@@ -47,16 +47,16 @@ cargo test --frozen --release
 %{_datadir}/%{name}/
 
 %changelog
-* Sun Dec 27 2026 Falco Recorder developers - 0.1.0-0.3.alpha1
+* Sun Dec 27 2026 FalcoRecorder developers - 0.1.0-0.3.alpha1
 - Open a file from the command line and with "Open with" in Files.
 - English and Italian README and HOWTO.
 
-* Sun Dec 27 2026 Falco Recorder developers - 0.1.0-0.2.alpha1
+* Sun Dec 27 2026 FalcoRecorder developers - 0.1.0-0.2.alpha1
 - Open MP3, FLAC, Ogg, M4A/AAC, ALAC, AIFF (Symphonia decoder).
 - Save as MP3 (LAME, built in); cut, undo, new track, reset.
 - Source list in the meter face with whole device names.
 - File name on the display, scroll bar under the waveform, zoom wheel,
   right-click menu, About with version.
 - Clean shutdown on SIGTERM, SIGINT and SIGHUP.
-* Sun Dec 27 2026 Falco Recorder developers - 0.1.0-0.1.alpha1
+* Sun Dec 27 2026 FalcoRecorder developers - 0.1.0-0.1.alpha1
 - First package: PipeWire recording, level before REC, playback, Save As.

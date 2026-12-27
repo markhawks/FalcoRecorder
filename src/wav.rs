@@ -315,12 +315,12 @@ fn repair(path: &Path) -> io::Result<bool> {
             std::fs::remove_file(path)?;
             return Ok(false);
         }
-        return Err(io::Error::other("not a Falco Recorder WAV part file"));
+        return Err(io::Error::other("not a FalcoRecorder WAV part file"));
     }
     let channels = u16::from_le_bytes([h[22], h[23]]).max(1);
     let rate = u32::from_le_bytes([h[24], h[25], h[26], h[27]]);
     if channels > MAX_CHANNELS || !RATES.contains(&rate) {
-        return Err(io::Error::other("not a Falco Recorder WAV part file"));
+        return Err(io::Error::other("not a FalcoRecorder WAV part file"));
     }
     let align = u64::from(channels) * u64::from(BYTES);
     let data = ((len - HEADER) / align * align).min(LIMIT);

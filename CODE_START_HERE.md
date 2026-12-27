@@ -1,9 +1,9 @@
-# Falco Recorder — consegna per il prossimo assistente
+# FalcoRecorder — consegna per il prossimo assistente
 
 Apri questo progetto e continua da qui. Per Codex in VS Code, apri la cartella FalcoRecorder. Per Claude Code, esegui `claude` dalla cartella del repository. Leggi `CLAUDE.md`, poi `FalcoRecorder_SPEC.md` e `docs/SVILUPPO.it.md`.
 
 ## Richiesta iniziale
-Completa una bozza funzionante e coerente dell'interfaccia Falco Recorder e prepara il progetto per lo sviluppo incrementale. FalcoMixer è analizzato in `docs/SVILUPPO.it.md`. Il suo repository è in `../FalcoMixer` per questo ambiente, ma non modificarlo senza autorizzazione esplicita dell'utente.
+Completa una bozza funzionante e coerente dell'interfaccia FalcoRecorder e prepara il progetto per lo sviluppo incrementale. FalcoMixer è analizzato in `docs/SVILUPPO.it.md`. Il suo repository è in `../FalcoMixer` per questo ambiente, ma non modificarlo senza autorizzazione esplicita dell'utente.
 
 ## Stato del prototipo
 - UI GTK4 in `src/main.rs`.

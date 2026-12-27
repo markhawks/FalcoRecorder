@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Falco Recorder
+Name=FalcoRecorder
 GenericName=Audio Recorder
 GenericName[it]=Registratore audio
 Comment=Record an input, an output or an application from PipeWire; play and cut audio files

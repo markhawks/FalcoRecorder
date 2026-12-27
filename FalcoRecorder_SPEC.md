@@ -1,11 +1,11 @@
-# Falco Recorder — Specifiche di sviluppo per Codex
+# FalcoRecorder — Specifiche di sviluppo per Codex
 
 ## 1. Visione di Falco Studio
-Falco Studio sarà una famiglia di applicazioni audio Linux: FalcoMixer, Falco Recorder, Falco Effect e Falco Tuner. Non creare Falco Core in questa fase: valutare l'estrazione del codice comune solo quando emergano esigenze concrete.
+Falco Studio sarà una famiglia di applicazioni audio Linux: FalcoMixer, FalcoRecorder, Falco Effect e Falco Tuner. Non creare Falco Core in questa fase: valutare l'estrazione del codice comune solo quando emergano esigenze concrete.
 
 ## 2. Architettura e dipendenze
 - FalcoMixer è attualmente in beta e deve restare installabile e utilizzabile autonomamente.
-- Falco Recorder avrà un repository, una directory di sviluppo e un RPM separati.
+- FalcoRecorder avrà un repository, una directory di sviluppo e un RPM separati.
 - Recorder richiede FalcoMixer, sia installato sia in esecuzione. Dichiarare la dipendenza RPM usando il nome effettivo del pacchetto Mixer.
 - Se Mixer non è attivo, Recorder deve avviarlo o guidare l'utente nell'avvio. Impedire la normale chiusura di Mixer mentre Recorder è attivo, con un messaggio esplicativo. Gestire comunque crash e disconnessioni senza perdere registrazioni già acquisite.
 - PipeWire rimane il motore audio di sistema. Non implementare un motore audio sostitutivo.
@@ -21,7 +21,7 @@ Analizzare stack, build, licenza, API PipeWire/WirePlumber, enumerazione dinamic
 - Valutare un'interfaccia IPC locale versionata (ad esempio D-Bus su session bus); verificare prima se Mixer possiede già un meccanismo adatto. Non assumere che esista già un'API.
 - Sincronizzare bidirezionalmente volume, mute e routing quando i controlli si riferiscono allo stesso oggetto audio. Usare notifiche di cambiamento e prevenire cicli di aggiornamento.
 - Distinguere guadagno hardware, livello di registrazione e volume di monitoraggio: non collegare automaticamente controlli semanticamente diversi.
-- Pubblicare flussi PipeWire riconoscibili come Falco Recorder, affinché Mixer rilevi dinamicamente acquisizione e riproduzione e mostri le piste corrispondenti. Valutare come rendere visibile Recorder anche da fermo, senza creare flussi inutili.
+- Pubblicare flussi PipeWire riconoscibili come FalcoRecorder, affinché Mixer rilevi dinamicamente acquisizione e riproduzione e mostri le piste corrispondenti. Valutare come rendere visibile Recorder anche da fermo, senza creare flussi inutili.
 - Gestire comparsa/scomparsa dei dispositivi, cambio routing e riavvio di PipeWire/Mixer. Evitare feedback audio e registrazione accidentale del proprio playback.
 
 ## 5. MVP funzionale

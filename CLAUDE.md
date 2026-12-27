@@ -1,7 +1,7 @@
-# Istruzioni per lavorare su Falco Recorder
+# Istruzioni per lavorare su FalcoRecorder
 
 ## Obiettivo
-Sviluppare Falco Recorder come applicazione audio Linux leggera, integrata con FalcoMixer, seguendo `FalcoRecorder_SPEC.md`. Leggere prima anche `docs/SVILUPPO.it.md` per l'analisi già svolta e lo stato tecnico; `README.md`/`README.it.md` e `HOWTO.md`/`HOWTO.it.md` sono la documentazione pubblica (inglese e italiano) da tenere allineata.
+Sviluppare FalcoRecorder come applicazione audio Linux leggera, integrata con FalcoMixer, seguendo `FalcoRecorder_SPEC.md`. Leggere prima anche `docs/SVILUPPO.it.md` per l'analisi già svolta e lo stato tecnico; `README.md`/`README.it.md` e `HOWTO.md`/`HOWTO.it.md` sono la documentazione pubblica (inglese e italiano) da tenere allineata.
 
 ## Vincoli sul repository
 - Lavorare solo nel repository FalcoRecorder.

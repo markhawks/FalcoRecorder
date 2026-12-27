@@ -1,4 +1,4 @@
-# Chiusura sessione — Falco Recorder (2026-12-27)
+# Chiusura sessione — FalcoRecorder (2026-12-27)
 
 ## Ripartenza
 Repository Git pubblico: https://github.com/markhawks/FalcoRecorder (ramo `main`).

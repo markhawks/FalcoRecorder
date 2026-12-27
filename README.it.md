@@ -1,4 +1,4 @@
-# Falco Recorder
+# FalcoRecorder
 
 Registratore audio leggero per Linux, pensato per affiancare
 [FalcoMixer](https://github.com/markhawks/FalcoMixer). Registra in WAV una
@@ -9,7 +9,7 @@ anche file audio e li salva in WAV o MP3.
 **Fedora 44 · 0.1.0 Alpha 1**
 [Guida all'uso](HOWTO.it.md) · [English documentation](README.md) · [Note di sviluppo](docs/SVILUPPO.it.md)
 
-![Falco Recorder con un file aperto](docs/screenshot-it.png)
+![FalcoRecorder con un file aperto](docs/screenshot-it.png)
 
 [Demo con audio simulato](docs/demo.png)
 
@@ -23,9 +23,9 @@ e installalo con dnf. Il pacchetto richiede `falcomixer`: installalo prima dalle
 sudo dnf install ./falcorecorder-0.1.0-*.fc44.x86_64.rpm
 ```
 
-Avvia **Falco Recorder** dal menu delle applicazioni, oppure con `falcorecorder`.
+Avvia **FalcoRecorder** dal menu delle applicazioni, oppure con `falcorecorder`.
 Col tasto destro sull'icona trovi **Apri demo** (audio simulato, non registra
-nulla). In File puoi usare **Apri con → Falco Recorder** sui file audio.
+nulla). In File puoi usare **Apri con → FalcoRecorder** sui file audio.
 
 ## Cosa fa
 

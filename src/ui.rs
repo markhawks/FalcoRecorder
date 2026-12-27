@@ -795,9 +795,9 @@ pub fn build(app: &gtk::Application, args: &Args) {
     let win = gtk::ApplicationWindow::builder()
         .application(app)
         .title(if demo {
-            "Falco Recorder · Demo"
+            "FalcoRecorder · Demo"
         } else {
-            "Falco Recorder · PipeWire"
+            "FalcoRecorder · PipeWire"
         })
         .default_width(args.size.0)
         .default_height(args.size.1)
@@ -820,7 +820,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
     // Logo and name open About, as in FalcoMixer.
     let wordmark = gtk::Box::new(Horizontal, 12);
     wordmark.append(&logo);
-    wordmark.append(&label("Falco Recorder", "caption"));
+    wordmark.append(&label("FalcoRecorder", "caption"));
     let about_button = gtk::MenuButton::new();
     about_button.set_child(Some(&wordmark));
     about_button.set_has_frame(false);
@@ -828,12 +828,12 @@ pub fn build(app: &gtk::Application, args: &Args) {
     about_button.add_css_class("about");
     tip(
         &about_button,
-        ("About Falco Recorder", "Informazioni su Falco Recorder"),
+        ("About FalcoRecorder", "Informazioni su FalcoRecorder"),
     );
     i18n::bind(&about_button, |w| {
         w.update_property(&[gtk::accessible::Property::Label(tr(
-            "About Falco Recorder",
-            "Informazioni su Falco Recorder",
+            "About FalcoRecorder",
+            "Informazioni su FalcoRecorder",
         ))])
     });
     let about = gtk::Popover::new();
@@ -844,7 +844,7 @@ pub fn build(app: &gtk::Application, args: &Args) {
     details.set_margin_bottom(12);
     details.set_margin_start(16);
     details.set_margin_end(16);
-    let title = gtk::Label::new(Some("Falco Recorder"));
+    let title = gtk::Label::new(Some("FalcoRecorder"));
     title.add_css_class("brand");
     let version = gtk::Label::new(None);
     i18n::bind(&version, |w| {

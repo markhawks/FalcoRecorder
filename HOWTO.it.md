@@ -1,8 +1,8 @@
-# Guida all'uso di Falco Recorder
+# Guida all'uso di FalcoRecorder
 
 [Panoramica e installazione](README.it.md) · [English guide](HOWTO.md)
 
-![Falco Recorder](docs/screenshot-it.png)
+![FalcoRecorder](docs/screenshot-it.png)
 
 In alto ci sono tre riquadri: il **contatore** (stato, posizione, durata,
 zoom e nome del file), la **cassetta** e il **riquadro sorgente** (sorgente,
@@ -70,7 +70,7 @@ Con `falcorecorder --dir CARTELLA` registri in un'altra cartella.
 ## Aprire un file audio
 
 Premi il pulsante **Apri** (icona cartella aperta). Puoi anche usare
-`falcorecorder FILE`, oppure **Apri con → Falco Recorder** in File.
+`falcorecorder FILE`, oppure **Apri con → FalcoRecorder** in File.
 Formati: WAV (PCM 16/24/32 bit o float), MP3, FLAC, Ogg Vorbis, M4A/AAC,
 ALAC, AIFF, audio MKV/WebM.
 
@@ -125,7 +125,7 @@ così un salvataggio successivo non perde qualità.
   file nella sua cartella.
 - **RESET** offre **Togli** (la ripresa esce dallo schermo e il file resta)
   oppure **Sposta nel Cestino** (il file si può ancora ripristinare da
-  lì). Falco Recorder non cancella mai un file definitivamente.
+  lì). FalcoRecorder non cancella mai un file definitivamente.
 
 ## Tastiera
 
@@ -163,7 +163,7 @@ falcorecorder --list
 
 ## Problemi frequenti
 
-- **L'icona del microfono resta accesa nella barra in alto**: Falco Recorder
+- **L'icona del microfono resta accesa nella barra in alto**: FalcoRecorder
   è ancora aperto, magari ridotto a icona o su un altro spazio di lavoro, con
   LIVELLO acceso. Chiudilo o spegni LIVELLO.
 - **Una sorgente non è nell'elenco**: compare quando PipeWire la offre.

@@ -1,8 +1,8 @@
-# How to use Falco Recorder
+# How to use FalcoRecorder
 
 [Overview and install](README.md) · [Guida in italiano](HOWTO.it.md)
 
-![Falco Recorder](docs/screenshot.png)
+![FalcoRecorder](docs/screenshot.png)
 
 The window has three panels at the top: the **counter** (state, position,
 length, zoom and the file name), the **cassette**, and the **source panel**
@@ -70,7 +70,7 @@ Use `falcorecorder --dir FOLDER` to record into another folder.
 ## Open an audio file
 
 Press the **Open** button (open folder icon). You can also run
-`falcorecorder FILE`, or use **Open with → Falco Recorder** in Files.
+`falcorecorder FILE`, or use **Open with → FalcoRecorder** in Files.
 Supported files: WAV (PCM 16/24/32-bit or float), MP3, FLAC, Ogg Vorbis,
 M4A/AAC, ALAC, AIFF, MKV/WebM audio.
 
@@ -119,7 +119,7 @@ loses no quality.
 - **New track** (top bar, Ctrl+N) clears the screen and leaves the file in
   its folder.
 - **RESET** asks whether to **Clear** the take (the file stays) or **Move to
-  Trash** (the file can still be restored from the Trash). Falco Recorder
+  Trash** (the file can still be restored from the Trash). FalcoRecorder
   never deletes a file outright.
 
 ## Keyboard
@@ -158,7 +158,7 @@ falcorecorder --list
 
 ## Troubleshooting
 
-- **The microphone icon stays on in the top bar**: Falco Recorder is still
+- **The microphone icon stays on in the top bar**: FalcoRecorder is still
   open, perhaps minimized or on another workspace, with LEVEL on. Close
   it or turn LEVEL off.
 - **A source is missing from the list**: it appears when PipeWire offers
