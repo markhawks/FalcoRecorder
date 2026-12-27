@@ -1,0 +1,14 @@
+[package]
+name = "falcorecorder"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Light PipeWire recorder companion to FalcoMixer"
+
+[dependencies]
+glib-unix = "0.22.8"
+gtk4 = {version="0.11.5", features=["v4_10"]}
+mp3lame-sys = "0.2.1"
+pipewire = { version = "0.10.1", features = ["v0_3_49"] }
+symphonia = { version = "0.6.1", features = ["mp3", "aac", "isomp4", "alac", "aiff"] }

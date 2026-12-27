@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Falco Recorder
+GenericName=Audio Recorder
+GenericName[it]=Registratore audio
+Comment=Record an input, an output or an application from PipeWire; play and cut audio files
+Comment[it]=Registra un ingresso, un'uscita o un'applicazione da PipeWire; ascolta e taglia file audio
+Exec=falcorecorder %f
+MimeType=audio/x-wav;audio/wav;audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/mp4;audio/x-m4a;audio/aac;audio/x-aiff;audio/x-matroska;
+Icon=io.github.markhawks.FalcoRecorder
+Terminal=false
+Categories=AudioVideo;Audio;Recorder;
+Keywords=PipeWire;Record;WAV;MP3;Microphone;Cassette;Registra;
+StartupNotify=true
+Actions=Demo;
+
+[Desktop Action Demo]
+Name=Open Demo (simulated audio)
+Name[it]=Apri demo (audio simulato)
+Exec=falcorecorder --demo

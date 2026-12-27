@@ -1,0 +1,163 @@
+# How to use Falco Recorder
+
+[Overview and install](README.md) · [Guida in italiano](HOWTO.it.md)
+
+![Falco Recorder](docs/screenshot.png)
+
+The window has three panels at the top: the **counter** (state, position,
+length, zoom and the file name), the **cassette**, and the **source panel**
+(source, channels, level meter). The waveform is below them, then the
+transport, view and edit keys.
+
+## Record
+
+1. Choose the source in the source panel. The list has three groups:
+   - **Input**: microphones and audio interface inputs;
+   - **What you hear**: everything that plays on an output (its monitor);
+   - **App**: what one application plays, for example a browser tab or a
+     music player.
+
+   Hover over an entry to see its full name. The first time, the system's
+   default input is selected. After that, your last choice is remembered.
+   If that source is not connected, the default input is used and the
+   status bar says so.
+2. Choose the channels: **All** records every channel of the source in one
+   WAV. **Channel N** records only that input as mono, for example input 1
+   of a two-input interface.
+3. Check the level on the meter. It shows the source before you record.
+   Peaks should stay below the red area. The number is the peak in dBFS.
+   Turn **LEVEL** off if you don't want the source to stay open while you
+   are not recording. While it is on, GNOME shows the microphone in use.
+4. Press **REC** (or **R**). REC blinks and the waveform grows.
+5. Press **STOP** (or **R** or **Esc**). The file is complete and named
+   `Falco Recorder YYYY-MM-DD HH-MM-SS.wav` in `Music/Falco Recorder`.
+   The ♫ button in the top bar opens that folder.
+
+Use `falcorecorder --dir FOLDER` to record into another folder.
+`falcorecorder --list` prints every source PipeWire offers.
+
+### If something goes wrong
+
+- **The source is unplugged during a recording**: the recording stops,
+  and what was captured is saved, with the reason in the status bar.
+- **The disk is full or too slow, or the file reaches 4 GB** (the WAV
+  limit, about 4 hours of stereo at 48 kHz): the recording stops and the
+  file is kept.
+- **The program or the computer crashes**: the partial file
+  `….wav.part` is turned into `… (recovered).wav` on the next start.
+- **You close the window while recording**: the file is finished first.
+- **Logout or `kill`**: the file is closed in the same way as when you
+  close the window.
+
+## Play
+
+- **PLAY** / **PAUSE** (Space) and **STOP** (Esc) play the take on the
+  system's default output.
+- **REW** / **FF** (Shift+←/→) wind at 8× speed. Press the same key again
+  or **STOP** to stop where you are.
+- Click the waveform to move the cursor, also while playing. ←/→ move by
+  one second, Home/End go to the start or end.
+- REC always stops playback first, so *What you hear* never records the
+  Recorder itself.
+
+## Open an audio file
+
+Press the **Open** button (open folder icon). You can also run
+`falcorecorder FILE`, or use **Open with → Falco Recorder** in Files.
+Supported files: WAV (PCM 16/24/32-bit or float), MP3, FLAC, Ogg Vorbis,
+M4A/AAC, ALAC, AIFF, MKV/WebM audio.
+
+Compressed files are converted into a temporary WAV in
+`~/.cache/falcorecorder/decoded`, which is removed when the file is no
+longer shown. **The file you open is never changed.**
+
+## Select, cut and undo
+
+- **Drag** on the waveform to select. **Shift+click** extends the selection.
+- **CUT** (Delete or Ctrl+X) removes the selection. **UNDO** (Ctrl+Z) brings
+  it back, one step at a time.
+- Cuts are not destructive. The recorded file stays whole, and what you
+  hear and see is the edited version. **Save as** writes it to a new file.
+- With unsaved cuts, **New track**, **Reset** and closing the window ask
+  before discarding them.
+
+## Save as WAV or MP3
+
+Press **Save as** (download arrow icon). The proposed name ends in `.wav`:
+
+- keep `.wav` for a lossless copy in the same format as the source;
+- change it to `.mp3` for an MP3 file (variable bit rate, quality V2, about
+  190 kbit/s, with an exact length for players). Takes with more than two
+  channels are mixed to stereo. Sample rates above 48 kHz are converted.
+
+The original file is never overwritten unless you choose its name and
+confirm. After saving a WAV, the new file becomes the current take. After
+saving an MP3, playback and editing continue on the WAV, so a later save
+loses no quality.
+
+## Navigate the waveform
+
+- **Mouse wheel** over the waveform zooms around the pointer.
+  **Shift+wheel** scrolls. **+** / **−** and the ZOOM keys zoom around the
+  cursor or the selection.
+- The **overview** strip under the waveform shows the whole take: click or
+  drag it to jump.
+- The **scroll bar** at the bottom moves through the whole take at any
+  zoom. Its handle is the part on screen.
+- **Right-click** the waveform for a menu with every transport, view and
+  edit command.
+
+## New track and Reset
+
+- **New track** (top bar, Ctrl+N) clears the screen and leaves the file in
+  its folder.
+- **RESET** asks whether to **Clear** the take (the file stays) or **Move to
+  Trash** (the file can still be restored from the Trash). Falco Recorder
+  never deletes a file outright.
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| R | Record / stop recording |
+| Space | Play / pause |
+| Esc | Stop |
+| Shift+← / Shift+→ | Rewind / fast forward |
+| ← / → | Move one second |
+| Home / End | Start / end |
+| + / − | Zoom in / out |
+| Delete, Ctrl+X | Cut the selection |
+| Ctrl+Z | Undo |
+| Ctrl+N | New track |
+
+## Language
+
+The gear button opens the settings: **Auto · FalcoMixer** (the default)
+follows FalcoMixer's language, or choose English or Italiano. For one
+session only, use `falcorecorder --lang it` or `--lang en`.
+
+## Demo
+
+`falcorecorder --demo`, or **Open Demo** from the launcher, shows the
+interface with **simulated audio**. Nothing is recorded or saved.
+
+## Command line
+
+```
+falcorecorder [--dir FOLDER] [--lang en|it] [--size WIDTHxHEIGHT] [FILE]
+falcorecorder --demo
+falcorecorder --list
+```
+
+## Troubleshooting
+
+- **The microphone icon stays on in the top bar**: Falco Recorder is still
+  open, perhaps minimized or on another workspace, with LEVEL on. Close
+  it or turn LEVEL off.
+- **A source is missing from the list**: it appears when PipeWire offers
+  it. Check with `falcorecorder --list` or `pw-cli ls Node`. Applications
+  are listed only while they play.
+- **No sound on playback**: playback uses the default output. Check it in
+  GNOME Settings → Sound, or in FalcoMixer.
+- **The dnf install asks for falcomixer**: install FalcoMixer first from its
+  [releases](https://github.com/markhawks/FalcoMixer/releases).

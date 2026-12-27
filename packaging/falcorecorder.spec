@@ -1,0 +1,60 @@
+%global debug_package %{nil}
+%global appid io.github.markhawks.FalcoRecorder
+Name: falcorecorder
+Version: 0.1.0
+Release: 0.3.alpha1%{?dist}
+Summary: Light PipeWire recorder, companion to FalcoMixer
+License: AGPL-3.0-or-later AND MPL-2.0 AND LGPL-2.0-or-later AND LGPL-3.0-only AND MIT AND Apache-2.0 AND (Apache-2.0 WITH LLVM-exception) AND BSD-3-Clause AND ISC AND Unicode-3.0
+Source0: %{name}-%{version}.tar.gz
+BuildRequires: rust cargo gcc clang-libs gtk4-devel pipewire-devel pkgconf-pkg-config desktop-file-utils
+Requires: falcomixer
+Requires: gtk4 >= 4.10
+Requires: pipewire
+
+%description
+Falco Recorder records one PipeWire source at a time (an input, what an
+output plays, or a single application) into 24-bit WAV files that survive
+crashes and disconnections. It shows the level before recording, plays the
+take back, opens audio files (WAV, MP3, FLAC, Ogg, M4A, AIFF), cuts and
+undoes without touching the recorded file, and saves under a new name as WAV or MP3, with
+the look of FalcoMixer.
+
+%prep
+%autosetup -n %{name}-%{version}
+
+%build
+cargo build --frozen --release
+
+%install
+install -Dm755 target/release/falcorecorder %{buildroot}%{_bindir}/falcorecorder
+install -Dm644 packaging/%{appid}.desktop %{buildroot}%{_datadir}/applications/%{appid}.desktop
+install -Dm644 packaging/%{appid}.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/%{appid}.svg
+# Corresponding source, as the AGPL asks.
+install -Dm644 %{SOURCE0} %{buildroot}%{_datadir}/%{name}/source/%{name}-%{version}.tar.gz
+
+%check
+desktop-file-validate packaging/%{appid}.desktop
+cargo test --frozen --release
+
+%files
+%license LICENSE assets/falcomixer/README.md
+%doc README.md README.it.md HOWTO.md HOWTO.it.md
+%{_bindir}/falcorecorder
+%{_datadir}/applications/%{appid}.desktop
+%{_datadir}/icons/hicolor/scalable/apps/%{appid}.svg
+%{_datadir}/%{name}/
+
+%changelog
+* Sun Dec 27 2026 Falco Recorder developers - 0.1.0-0.3.alpha1
+- Open a file from the command line and with "Open with" in Files.
+- English and Italian README and HOWTO.
+
+* Sun Dec 27 2026 Falco Recorder developers - 0.1.0-0.2.alpha1
+- Open MP3, FLAC, Ogg, M4A/AAC, ALAC, AIFF (Symphonia decoder).
+- Save as MP3 (LAME, built in); cut, undo, new track, reset.
+- Source list in the meter face with whole device names.
+- File name on the display, scroll bar under the waveform, zoom wheel,
+  right-click menu, About with version.
+- Clean shutdown on SIGTERM, SIGINT and SIGHUP.
+* Sun Dec 27 2026 Falco Recorder developers - 0.1.0-0.1.alpha1
+- First package: PipeWire recording, level before REC, playback, Save As.
