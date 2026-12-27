@@ -1,6 +1,6 @@
 # FalcoRecorder — note di sviluppo
 
-Dettagli tecnici, analisi di FalcoMixer e contratto IPC proposto. Per l'uso vedere [README](../README.it.md) e [HOWTO](../HOWTO.it.md).
+Dettagli tecnici, analisi di FalcoMixer e contratto IPC proposto. Specifica del progetto: [FalcoRecorder_SPEC.md](FalcoRecorder_SPEC.md). Per l'uso vedere [README](../README.it.md) e [HOWTO](../HOWTO.it.md).
 
 ## Avvio
 ```bash
