@@ -6,7 +6,7 @@ PipeWire source at a time — a microphone or audio interface input, what you
 hear on an output, or a single application — into WAV. It also plays and
 trims audio files and saves them as WAV or MP3.
 
-**Fedora 44 · 0.2.0 Beta 1**
+**Fedora 45 · 0.2.0 Beta 1**
 [How to use FalcoRecorder](HOWTO.md) · [Documentazione italiana](README.it.md)
 
 ![FalcoRecorder with a file open](docs/screenshot.png)
@@ -20,7 +20,7 @@ and install it with dnf. The package requires `falcomixer`: install it first fro
 the [FalcoMixer releases](https://github.com/markhawks/FalcoMixer/releases).
 
 ```bash
-sudo dnf install ./falcorecorder-0.2.0-*.fc44.x86_64.rpm
+sudo dnf install ./falcorecorder-0.2.0-*.fc45.x86_64.rpm
 ```
 
 Start **FalcoRecorder** from the applications menu, or run `falcorecorder`.

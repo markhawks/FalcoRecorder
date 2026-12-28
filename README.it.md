@@ -6,7 +6,7 @@ sorgente PipeWire alla volta: un ingresso di microfono o di scheda audio,
 ciò che senti su un'uscita, oppure una singola applicazione. Ascolta e taglia
 anche file audio e li salva in WAV o MP3.
 
-**Fedora 44 · 0.2.0 Beta 1**
+**Fedora 45 · 0.2.0 Beta 1**
 [Guida all'uso](HOWTO.it.md) · [English documentation](README.md) · [Note di sviluppo](docs/SVILUPPO.it.md)
 
 ![FalcoRecorder con un file aperto](docs/screenshot-it.png)
@@ -20,7 +20,7 @@ e installalo con dnf. Il pacchetto richiede `falcomixer`: installalo prima dalle
 [release di FalcoMixer](https://github.com/markhawks/FalcoMixer/releases).
 
 ```bash
-sudo dnf install ./falcorecorder-0.2.0-*.fc44.x86_64.rpm
+sudo dnf install ./falcorecorder-0.2.0-*.fc45.x86_64.rpm
 ```
 
 Avvia **FalcoRecorder** dal menu delle applicazioni, oppure con `falcorecorder`.
