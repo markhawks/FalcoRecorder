@@ -50,11 +50,15 @@ const CSS: &str = "
 .face .levels scale slider {min-width:12px;min-height:12px;margin:-5px;background:#d8e4e2;border-radius:6px;box-shadow:none;border:none;}
 .face .levels scale:disabled highlight {background:#3a4a4c;}
 .face .levels .level-value {font-family:monospace;font-size:12px;color:#9fe9df;}
-.face.tone {padding:6px 12px;}
+.face.tone {padding:6px 8px 6px 10px;}
+.face.tone .tone-group {border:1px solid #2b3a3e;border-radius:8px;padding:6px 10px 4px;background:rgba(0,0,0,0.18);}
+.face.tone .tone-rec {border-left:3px solid #c0392b;}
+.face.tone .tone-play {border-left:3px solid #1f8f86;}
+.face.tone .tone-hz {font-size:9px;color:#6f8589;}
 .face.tone .tone-title {font-weight:800;font-size:11px;letter-spacing:1px;color:#aabdc1;}
 .face.tone button.tone-on {min-height:20px;padding:0 8px;font-size:10px;font-weight:800;}
 .face.tone button.tone-on:checked {background:#1f8f86;color:#fff;}
-.face.tone .legend {font-size:9px;}
+.face.tone .legend {font-size:10px;}
 .face.tone .level-value {font-family:monospace;font-size:11px;color:#9fe9df;}
 headerbar button.eq-key, .eq-key {font-weight:800;}
 .face .levels button.mute {min-height:22px;min-width:26px;padding:0 4px;}
@@ -791,12 +795,14 @@ fn dropdown(model: &gtk::StringList, min: i32, max: i32, bare: bool) -> gtk::Dro
 
 /// A tone knob from −12 to +12 dB: drag up and down, the wheel or the
 /// arrow keys; double click returns to 0.
-fn knob(db: f64, name: Text, changed: impl Fn(f64) + 'static) -> (gtk::DrawingArea, Rc<Cell<f64>>) {
+type Setter = Rc<dyn Fn(f64)>;
+
+fn knob(db: f64, name: Text, changed: impl Fn(f64) + 'static) -> (gtk::DrawingArea, Setter) {
     let value = Rc::new(Cell::new(db));
     let a = gtk::DrawingArea::builder()
         .accessible_role(gtk::AccessibleRole::Slider)
-        .content_width(40)
-        .content_height(34)
+        .content_width(58)
+        .content_height(52)
         .focusable(true)
         .build();
     let v = value.clone();
@@ -885,24 +891,38 @@ fn knob(db: f64, name: Text, changed: impl Fn(f64) + 'static) -> (gtk::DrawingAr
     let w = a.clone();
     focus.connect_leave(move |_| w.queue_draw());
     a.add_controller(focus);
-    (a, value)
+    (a, set)
 }
 
 /// One set of tone controls: `which` 0 for recording, 1 for playback.
 fn tone_group(ctx: &Rc<Ctx>, which: usize) -> gtk::Box {
-    let group = gtk::Box::new(Horizontal, 10);
-    let head = gtk::Box::new(Vertical, 4);
-    head.set_valign(gtk::Align::Center);
+    let group = gtk::Box::new(Vertical, 4);
+    group.add_css_class("tone-group");
+    group.add_css_class(if which == 0 { "tone-rec" } else { "tone-play" });
+    group.set_hexpand(true);
+    let head = gtk::Box::new(Horizontal, 8);
     let title = text(
         if which == 0 {
-            ("EQ REC", "EQ REC")
+            ("EQ REC · in the file", "EQ REC · nel file")
         } else {
-            ("EQ PLAY", "EQ PLAY")
+            ("EQ PLAY · listening only", "EQ PLAY · solo ascolto")
         },
         "tone-title",
     );
     title.set_xalign(0.);
+    title.set_hexpand(true);
     head.append(&title);
+    let reset = gtk::Button::new();
+    reset.add_css_class("tone-on");
+    i18n::bind(&reset, |w| w.set_label(tr("FLAT", "PIATTO")));
+    tip(
+        &reset,
+        (
+            "All three bands back to 0 dB",
+            "Le tre bande di nuovo a 0 dB",
+        ),
+    );
+    head.append(&reset);
     let on = gtk::ToggleButton::new();
     on.add_css_class("tone-on");
     i18n::bind(&on, |w| w.set_label(tr("ON", "ON")));
@@ -929,17 +949,21 @@ fn tone_group(ctx: &Rc<Ctx>, which: usize) -> gtk::Box {
         }
         None => ([0.; 3], false),
     };
+    let row = gtk::Box::new(Horizontal, 0);
+    row.set_homogeneous(true);
     let mut knobs = vec![];
-    for (band, (_, names)) in eq::BANDS.iter().enumerate() {
-        let col = gtk::Box::new(Vertical, 1);
-        col.append(&text(*names, "legend"));
+    let mut setters: Vec<Setter> = vec![];
+    for (band, (freq, names)) in eq::BANDS.iter().enumerate() {
+        let col = gtk::Box::new(Vertical, 0);
+        let name = text(*names, "legend");
+        col.append(&name);
         let value = label("", "level-value");
-        value.set_width_chars(5);
+        value.set_width_chars(6);
         let show = {
             let v = value.clone();
             move |db: f64| {
                 v.set_text(&if db == 0. {
-                    "0".into()
+                    "0 dB".into()
                 } else {
                     format!("{db:+.1}")
                 })
@@ -947,18 +971,31 @@ fn tone_group(ctx: &Rc<Ctx>, which: usize) -> gtk::Box {
         };
         show(db[band]);
         let c = ctx.clone();
-        let (k, _) = knob(db[band], *names, move |db| {
+        let (k, set) = knob(db[band], *names, move |db| {
             show(db);
             if let Some(l) = &c.live {
                 l.borrow_mut().set_tone(which, band, db);
             }
         });
         k.set_halign(gtk::Align::Center);
+        let f = if *freq >= 1000. {
+            format!("{} kHz", freq / 1000.)
+        } else {
+            format!("{freq} Hz")
+        };
+        let hz = label(&f, "tone-hz");
+        for l in [&name, &value, &hz] {
+            l.set_xalign(0.5);
+        }
         col.append(&k);
         col.append(&value);
-        group.append(&col);
+        col.append(&hz);
+        row.append(&col);
         knobs.push(k);
+        setters.push(set);
     }
+    group.append(&row);
+    reset.connect_clicked(move |_| setters.iter().for_each(|s| s(0.)));
     on.set_active(!bypass);
     let mark = {
         let knobs = knobs.clone();
@@ -1906,17 +1943,16 @@ pub fn build(app: &gtk::Application, args: &Args) {
     screen.append(&scrollbar);
 
     // Tone controls, recording and playback, under the faces.
-    let tone_panel = gtk::Box::new(Horizontal, 18);
+    let tone_panel = gtk::Box::new(Horizontal, 10);
     tone_panel.add_css_class("face");
     tone_panel.add_css_class("tone");
+    let groups = gtk::Box::new(Horizontal, 10);
+    groups.set_homogeneous(true);
+    groups.set_hexpand(true);
     for which in 0..2 {
-        if which == 1 {
-            let gap = gtk::Box::new(Horizontal, 0);
-            gap.set_hexpand(true);
-            tone_panel.append(&gap);
-        }
-        tone_panel.append(&tone_group(&ctx, which));
+        groups.append(&tone_group(&ctx, which));
     }
+    tone_panel.append(&groups);
     let hide = gtk::Button::from_icon_name("window-close-symbolic");
     hide.add_css_class("flat");
     hide.set_valign(gtk::Align::Start);

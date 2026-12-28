@@ -161,7 +161,8 @@ from −12 to +12 dB.
 
 - Drag a knob up or down, or use the mouse wheel or the arrow keys. A
   double click returns it to 0.
-- **ON** switches a set on or off without losing its settings.
+- **ON** switches a set on or off without losing its settings; **FLAT**
+  puts its three bands back to 0 dB.
 - **EQ REC** goes into the recorded file and cannot be taken out afterwards.
   The level meter shows the result.
 - **EQ PLAY** changes only what you hear, not the file or what Save As

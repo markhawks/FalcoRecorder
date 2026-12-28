@@ -167,7 +167,8 @@ da −12 a +12 dB.
 
 - Trascina una manopola in su o in giù, oppure usa la rotella del mouse o
   le frecce. Un doppio clic la riporta a 0.
-- **ON** attiva o esclude una serie senza perdere le regolazioni.
+- **ON** attiva o esclude una serie senza perdere le regolazioni;
+  **PIATTO** riporta le sue tre bande a 0 dB.
 - **EQ REC** entra nel file registrato e non si può togliere dopo. Il meter
   di livello mostra il risultato.
 - **EQ PLAY** cambia solo ciò che senti, non il file né ciò che scrive Salva
