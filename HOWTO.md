@@ -153,6 +153,31 @@ loses no quality.
 | Ctrl+Z | Undo |
 | Ctrl+N | New track |
 
+## Tone controls
+
+The panel under the counter has two sets of knobs, **EQ REC** and
+**EQ PLAY**: **BASS** (100 Hz), **MID** (1 kHz) and **TREBLE** (8 kHz), each
+from −12 to +12 dB.
+
+- Drag a knob up or down, or use the mouse wheel or the arrow keys. A
+  double click returns it to 0.
+- **ON** switches a set on or off without losing its settings.
+- **EQ REC** goes into the recorded file and cannot be taken out afterwards.
+  The level meter shows the result.
+- **EQ PLAY** changes only what you hear, not the file or what Save As
+  writes.
+- Hide the panel with its **×**, with **EQ** at the top or in **Settings**.
+  Its settings stay in effect while it is hidden. The settings and whether
+  the panel is shown are kept when you close the program.
+
+## Top bar icon
+
+While FalcoRecorder is open its icon is in the top bar, as with FalcoMixer.
+A click brings the window to the front; the menu has **Show FalcoRecorder**
+and **Quit**. Quit closes the program as the window's close button does: a
+recording is finished properly and unsaved cuts are asked about. On GNOME
+the icon needs the AppIndicator extension, which Fedora has on by default.
+
 ## Language
 
 The gear button opens the settings: **Auto · FalcoMixer** (the default)

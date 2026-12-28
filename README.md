@@ -47,6 +47,10 @@ Audio files can be opened with **Open with → FalcoRecorder** in Files.
   system mute, in step with GNOME.
   Both belong to the Recorder: the device volume stays with GNOME or
   FalcoMixer.
+- **Tone controls.** Bass, middle and treble (±12 dB) for recording and for
+  playback, in a panel you can hide. Recording tone goes into the file;
+  playback tone changes only what you hear.
+- **Top bar icon**, as in FalcoMixer: click to bring the window back.
 - **Tape deck controls.** START, REW, REC, PLAY, PAUSE, STOP and FF. A cassette
   turns while playing or winding, and REC blinks while recording.
 - **Open audio files.** WAV, MP3, FLAC, Ogg Vorbis, M4A/AAC, ALAC, AIFF and

@@ -6,6 +6,7 @@ mod i18n;
 mod live;
 mod mp3;
 mod pw;
+mod tray;
 mod ui;
 mod wav;
 use gtk4::{self as gtk, glib, prelude::*};

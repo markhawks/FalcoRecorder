@@ -48,6 +48,11 @@ nulla). In File puoi usare **Apri con → FalcoRecorder** sui file audio.
   stereo L/R e pulsanti mute per entrambi. Il mute di un ingresso è quello
   di sistema, allineato a GNOME. Il resto è del Recorder: il volume del
   dispositivo resta a GNOME o a FalcoMixer.
+- **Controlli di tono.** Bassi, medi e alti (±12 dB) per la registrazione e
+  per l'ascolto, in un pannello che si può nascondere. Il tono di
+  registrazione entra nel file; quello di ascolto cambia solo ciò che senti.
+- **Icona nella barra in alto**, come in FalcoMixer: un clic riporta la
+  finestra in primo piano.
 - **Comandi da piastra.** INIZIO, REW, REC, PLAY, PAUSA, STOP, FF. La cassetta gira
   in riproduzione e avvolgimento, REC lampeggia durante la registrazione.
 - **Apre file audio.** WAV, MP3, FLAC, Ogg Vorbis, M4A/AAC, ALAC, AIFF e audio

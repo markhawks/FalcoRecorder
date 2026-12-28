@@ -159,6 +159,33 @@ così un salvataggio successivo non perde qualità.
 | Ctrl+Z | Annulla |
 | Ctrl+N | Nuova traccia |
 
+## Controlli di tono
+
+Il pannello sotto il contatore ha due serie di manopole, **EQ REC** ed
+**EQ PLAY**: **BASSI** (100 Hz), **MEDI** (1 kHz) e **ALTI** (8 kHz), ciascuna
+da −12 a +12 dB.
+
+- Trascina una manopola in su o in giù, oppure usa la rotella del mouse o
+  le frecce. Un doppio clic la riporta a 0.
+- **ON** attiva o esclude una serie senza perdere le regolazioni.
+- **EQ REC** entra nel file registrato e non si può togliere dopo. Il meter
+  di livello mostra il risultato.
+- **EQ PLAY** cambia solo ciò che senti, non il file né ciò che scrive Salva
+  con nome.
+- Nascondi il pannello con la sua **×**, con **EQ** in alto o da
+  **Impostazioni**. Le regolazioni restano attive anche col pannello
+  nascosto. Regolazioni e visibilità del pannello vengono ricordate alla
+  chiusura del programma.
+
+## Icona nella barra in alto
+
+Mentre FalcoRecorder è aperto, la sua icona è nella barra in alto, come per
+FalcoMixer. Un clic porta la finestra in primo piano; il menu ha **Mostra
+FalcoRecorder** ed **Esci**. Esci chiude il programma come il pulsante di
+chiusura della finestra: una registrazione viene conclusa correttamente e
+per i tagli non salvati viene chiesta conferma. Su GNOME l'icona richiede
+l'estensione AppIndicator, attiva di serie su Fedora.
+
 ## Lingua
 
 L'ingranaggio apre le impostazioni: **Auto · FalcoMixer** (predefinita)

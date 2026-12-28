@@ -7,6 +7,7 @@ use crate::{
     i18n::{self, Choice, Lang, tr},
     live::{self, Live, Notice},
     pw::{Kind, Stop},
+    tray,
 };
 use gtk4::{self as gtk, Orientation::*, gdk, glib, prelude::*};
 use std::{cell::Cell, cell::RefCell, rc::Rc, time::Duration};
@@ -2413,6 +2414,17 @@ pub fn build(app: &gtk::Application, args: &Args) {
                     w.close();
                 }
             });
+        }
+        // Icon in the top bar, as FalcoMixer has; not for screenshots.
+        if args.snapshot.is_none() {
+            match tray::register(&win) {
+                Ok(tray) => {
+                    win.connect_destroy(move |_| {
+                        let _ = &tray;
+                    });
+                }
+                Err(e) => eprintln!("top bar icon: {e}"),
+            }
         }
     }
 
