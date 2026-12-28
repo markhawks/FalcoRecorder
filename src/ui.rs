@@ -1589,8 +1589,10 @@ pub fn build(app: &gtk::Application, args: &Args) {
     bal_scale.add_controller(click);
     let c = ctx.clone();
     in_mute.connect_toggled(move |b| {
-        if let Some(l) = &c.live {
-            l.borrow_mut().set_in_mute(b.is_active());
+        // When the timer updates the button to follow the system mute it
+        // already holds the state, and there is nothing to do.
+        if let Some(Ok(mut l)) = c.live.as_ref().map(|l| l.try_borrow_mut()) {
+            l.set_in_mute(b.is_active());
         }
     });
     let c = ctx.clone();
