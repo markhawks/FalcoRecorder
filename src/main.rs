@@ -1,6 +1,7 @@
 mod decode;
 mod demo;
 mod draw;
+mod eq;
 mod i18n;
 mod live;
 mod mp3;

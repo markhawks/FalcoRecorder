@@ -4,6 +4,7 @@
 use crate::{
     decode,
     demo::{Mode, RATE, Tape},
+    eq::{self, Tone},
     mp3,
     pw::{self, Cmd, Event, Kind, Source, Stop},
     wav,
@@ -187,6 +188,9 @@ pub struct Live {
     /// Output meter, left and right, with a gentle fall.
     out_level: [f64; 2],
     levels_file: PathBuf,
+    /// Tone controls: `[recording, playback]`, kept in `tone_file`.
+    pub tones: [Arc<Tone>; 2],
+    tone_file: PathBuf,
 }
 
 /// Range of the recording level.
@@ -196,6 +200,46 @@ pub const IN_DB: std::ops::RangeInclusive<f64> = -30.0..=20.0;
 /// loudness (as GNOME's volume does).
 pub fn volume_gain(v: f64) -> f32 {
     v.clamp(0., 1.).powi(3) as f32
+}
+
+/// Tone settings file: one line per set, "rec" then "play", each with
+/// bass, middle and treble in dB and 1 when bypassed.
+pub fn read_tones(text: &str) -> [Arc<Tone>; 2] {
+    ["rec", "play"].map(|name| {
+        let mut db = [0.; 3];
+        let mut bypass = false;
+        if let Some(line) = text
+            .lines()
+            .find(|l| l.split_whitespace().next() == Some(name))
+        {
+            let mut v = line.split_whitespace().skip(1);
+            for d in &mut db {
+                *d = v
+                    .next()
+                    .and_then(|x| x.parse::<f64>().ok())
+                    .filter(|x| x.is_finite())
+                    .map_or(0., |x| x.clamp(-eq::RANGE, eq::RANGE));
+            }
+            bypass = v.next() == Some("1");
+        }
+        Tone::new(db, bypass)
+    })
+}
+
+pub fn write_tones(t: &[Arc<Tone>; 2]) -> String {
+    ["rec", "play"]
+        .iter()
+        .zip(t)
+        .map(|(name, t)| {
+            format!(
+                "{name} {} {} {} {}\n",
+                t.get(0),
+                t.get(1),
+                t.get(2),
+                u8::from(t.bypassed())
+            )
+        })
+        .collect()
 }
 
 /// Left and right output gains: volume, then balance (the far side is
@@ -317,6 +361,8 @@ impl Live {
         let meter_on = std::fs::read_to_string(&meter_file).map_or(true, |s| s.trim() != "off");
         // "IN_DB OUT_VOL", e.g. "0 1".
         let levels_file = saved_choice.with_file_name("levels");
+        let tone_file = saved_choice.with_file_name("tone");
+        let tones = read_tones(&std::fs::read_to_string(&tone_file).unwrap_or_default());
         let levels = std::fs::read_to_string(&levels_file).unwrap_or_default();
         let mut l = levels.split_whitespace().map(|x| x.parse::<f64>().ok());
         let in_db = l
@@ -383,6 +429,8 @@ impl Live {
             out_mute: false,
             out_level: [0.; 2],
             levels_file,
+            tones,
+            tone_file,
         }
     }
 
@@ -513,6 +561,21 @@ impl Live {
         }
         self.out_level
     }
+    /// Tone control `which` (0 recording, 1 playback): band in dB.
+    pub fn set_tone(&mut self, which: usize, band: usize, db: f64) {
+        self.tones[which].set(band, db);
+        self.save_tones();
+    }
+    pub fn set_tone_bypass(&mut self, which: usize, on: bool) {
+        self.tones[which].set_bypass(on);
+        self.save_tones();
+    }
+    fn save_tones(&self) {
+        if let Some(dir) = self.tone_file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = glib::file_set_contents(&self.tone_file, write_tones(&self.tones).as_bytes());
+    }
     fn save_levels(&self) {
         if let Some(dir) = self.levels_file.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -565,6 +628,7 @@ impl Live {
                     pick,
                     sink: None,
                     gain: self.in_gain.clone(),
+                    tone: self.tones[0].clone(),
                 })));
                 self.meter = Some((self.session, name, pick));
             }
@@ -633,6 +697,7 @@ impl Live {
             from: take.frame(tape.pos),
             target: self.play_target.clone(),
             gains: self.out_gains.clone(),
+            tone: self.tones[1].clone(),
         })));
     }
     pub fn pause(&mut self, tape: &mut Tape) {
@@ -881,6 +946,7 @@ impl Live {
             pick,
             sink: Some(sink),
             gain: self.in_gain.clone(),
+            tone: self.tones[0].clone(),
         })));
         *tape = Tape::empty();
         tape.mode = Mode::Rec;
@@ -1156,6 +1222,17 @@ mod tests {
         assert_eq!(volume_gain(0.), 0.);
         assert!((volume_gain(0.5) - 0.125).abs() < 1e-6);
         assert_eq!(volume_gain(2.), 1.);
+        let t = read_tones("play 3 -2.5 40 1\nrec x 6\n");
+        assert_eq!([t[0].get(0), t[0].get(1), t[0].get(2)], [0., 6., 0.]);
+        assert!(!t[0].bypassed());
+        assert_eq!(
+            [t[1].get(0), t[1].get(1), t[1].get(2)],
+            [3., -2.5, eq::RANGE]
+        );
+        assert!(t[1].bypassed());
+        let back = read_tones(&write_tones(&t));
+        assert_eq!(write_tones(&back), write_tones(&t));
+        assert_eq!(write_tones(&read_tones("")), "rec 0 0 0 0\nplay 0 0 0 0\n");
         assert_eq!(out_gains(1., 0., false), [1., 1.]);
         assert_eq!(out_gains(1., -1., false), [1., 0.], "left only");
         assert_eq!(out_gains(1., 0.5, false), [0.5, 1.]);

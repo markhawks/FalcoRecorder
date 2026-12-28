@@ -470,6 +470,43 @@ pub fn cassette(c: &Context, w: f64, h: f64, reels: &Reels, colour: u32, rec: bo
     let _ = c.restore();
 }
 
+/// A tone knob: `v` from −1 to +1, centre straight up. The arc shows how
+/// far it is from flat; `on` false greys it (bypassed or unavailable).
+pub fn knob(c: &Context, w: f64, h: f64, v: f64, on: bool, focus: bool) {
+    use std::f64::consts::PI;
+    let (cx, cy) = (w / 2., h / 2. + 1.);
+    let r = (w.min(h) / 2. - 3.).max(4.);
+    let start = PI * 0.75;
+    let sweep = PI * 1.5;
+    let top = start + sweep / 2.;
+    let at = top + v.clamp(-1., 1.) * sweep / 2.;
+    c.set_line_width(3.);
+    c.set_line_cap(gtk4::cairo::LineCap::Round);
+    ink(c, 0x2a2e31, 1.);
+    c.arc(cx, cy, r, start, start + sweep);
+    let _ = c.stroke();
+    if v != 0. {
+        ink(c, if on { 0x2fd3c4 } else { 0x6a767b }, 1.);
+        if at > top {
+            c.arc(cx, cy, r, top, at);
+        } else {
+            c.arc(cx, cy, r, at, top);
+        }
+        let _ = c.stroke();
+    }
+    ink(c, if focus { 0x40565a } else { 0x1d2a2d }, 1.);
+    c.arc(cx, cy, r - 4., 0., 2. * PI);
+    fill(c);
+    ink(c, if on { 0xd8e6e8 } else { 0x6f8589 }, 1.);
+    c.set_line_width(2.);
+    c.move_to(
+        cx + (r - 11.).max(1.) * at.cos(),
+        cy + (r - 11.).max(1.) * at.sin(),
+    );
+    c.line_to(cx + (r - 5.) * at.cos(), cy + (r - 5.) * at.sin());
+    let _ = c.stroke();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -67,6 +67,8 @@ pub struct Start {
     pub sink: Option<SyncSender<wav::Msg>>,
     /// Recording level: applied to what is measured and written.
     pub gain: std::sync::Arc<Gain>,
+    /// Recording tone controls, after the level: also in the file.
+    pub tone: std::sync::Arc<crate::eq::Tone>,
 }
 
 pub struct Play {
@@ -81,6 +83,8 @@ pub struct Play {
     /// Output gains, left and right (volume, balance and mute together).
     /// Channels of the file alternate left, right; a mono file plays on both.
     pub gains: [std::sync::Arc<Gain>; 2],
+    /// Playback tone controls: what is heard only.
+    pub tone: std::sync::Arc<crate::eq::Tone>,
 }
 
 pub enum Cmd {
@@ -298,6 +302,9 @@ struct Data {
     pending: Vec<f32>,
     batch: usize,
     gain: std::sync::Arc<Gain>,
+    tone: std::sync::Arc<crate::eq::Tone>,
+    /// Made once the rate is known.
+    eq: Option<crate::eq::Eq>,
 }
 
 /// Writer messages per second of audio.
@@ -333,13 +340,21 @@ impl Data {
             Some(c) => all.skip((c as usize).min(ch - 1)).step_by(ch).collect(),
             None => all.collect(),
         };
+        let width = if self.pick.is_some() { 1 } else { ch };
         let g = self.gain.get();
         if g != 1. {
-            for x in &mut out {
-                *x = (*x * g).clamp(-1., 1.);
-            }
+            out.iter_mut().for_each(|x| *x *= g);
         }
-        let width = if self.pick.is_some() { 1 } else { ch };
+        let rate = self.format.rate();
+        if rate > 0 {
+            let eq = self
+                .eq
+                .get_or_insert_with(|| crate::eq::Eq::new(self.tone.clone(), rate));
+            eq.run(&mut out, width);
+        }
+        for x in &mut out {
+            *x = x.clamp(-1., 1.);
+        }
         for frame in out.chunks(width) {
             let p = frame.iter().fold(0f32, |m, x| m.max(x.abs()));
             self.peak = self.peak.max(p);
@@ -403,6 +418,8 @@ fn start(
         pending: vec![],
         batch: 0,
         gain: s.gain.clone(),
+        tone: s.tone.clone(),
+        eq: None,
     };
     let listener = stream
         .add_local_listener_with_user_data(data)
@@ -508,6 +525,7 @@ struct PlayData {
     per_peak: usize,
     counted: usize,
     peaks: [f32; 2],
+    eq: crate::eq::Eq,
 }
 
 impl PlayData {
@@ -541,6 +559,7 @@ impl PlayData {
         };
         // Silence after the end, until the GTK side stops the stream.
         self.buf[got * ch..].fill(0.);
+        self.eq.run(&mut self.buf[..got * ch], ch);
         let g = [self.gains[0].get(), self.gains[1].get()];
         self.out.clear();
         for f in self.buf.chunks_exact(ch) {
@@ -616,6 +635,7 @@ fn play(core: &pw::core::CoreRc, p: &Play, tx: &mpsc::Sender<Event>) -> Result<P
         per_peak: (rate / crate::demo::RATE as u32).max(1) as usize,
         counted: 0,
         peaks: [0.; 2],
+        eq: crate::eq::Eq::new(p.tone.clone(), rate),
     };
     let listener = stream
         .add_local_listener_with_user_data(data)
@@ -992,6 +1012,7 @@ mod tests {
             per_peak: 4,
             counted: 0,
             peaks: [0.; 2],
+            eq: crate::eq::Eq::new(crate::eq::Tone::new([0.; 3], false), 1000),
         };
         let mut out = vec![0u8; 4 * 2 * 4];
         assert_eq!(d.fill(&mut out, 0), 32, "4 stereo frames");
@@ -1036,6 +1057,8 @@ mod tests {
             pending: vec![],
             batch: 3,
             gain: gain.clone(),
+            tone: crate::eq::Tone::new([0.; 3], false),
+            eq: None,
         };
         d.format.set_channels(1);
         let raw = |v: &[f32]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
@@ -1052,6 +1075,17 @@ mod tests {
             panic!()
         };
         assert_eq!(s, [0.2, 0.2, 0.2]);
+        // Recording tone controls change what is written, while it runs.
+        d.format.set_rate(48000);
+        d.tone.set(1, -12.);
+        d.samples(&raw(&[0.4, -0.4, 0.4]));
+        let Ok(wav::Msg::Samples(s)) = wav_rx.try_recv() else {
+            panic!()
+        };
+        assert!(
+            s != [0.2, -0.2, 0.2] && s.iter().all(|x| x.abs() <= 1.),
+            "{s:?}"
+        );
     }
 
     #[test]
@@ -1071,6 +1105,8 @@ mod tests {
             pending: vec![],
             batch: 2,
             gain: Gain::new(1.),
+            tone: crate::eq::Tone::new([0.; 3], false),
+            eq: None,
         };
         d.format.set_channels(2);
         let raw: Vec<u8> = [0.1f32, -0.9, 0.2, 0.3]
@@ -1112,6 +1148,8 @@ mod tests {
             pending: vec![],
             batch: 6,
             gain: Gain::new(1.),
+            tone: crate::eq::Tone::new([0.; 3], false),
+            eq: None,
         };
         d.format.set_channels(2);
         let raw: Vec<u8> = [0.1f32, 0.2, 0.3, 0.4]

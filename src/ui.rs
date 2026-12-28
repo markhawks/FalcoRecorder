@@ -3,6 +3,7 @@ use crate::{
     Args,
     demo::{Mode, RATE, SOURCES, Tape},
     draw::{self, clock},
+    eq,
     i18n::{self, Choice, Lang, tr},
     live::{self, Live, Notice},
     pw::{Kind, Stop},
@@ -48,6 +49,13 @@ const CSS: &str = "
 .face .levels scale slider {min-width:12px;min-height:12px;margin:-5px;background:#d8e4e2;border-radius:6px;box-shadow:none;border:none;}
 .face .levels scale:disabled highlight {background:#3a4a4c;}
 .face .levels .level-value {font-family:monospace;font-size:12px;color:#9fe9df;}
+.face.tone {padding:6px 12px;}
+.face.tone .tone-title {font-weight:800;font-size:11px;letter-spacing:1px;color:#aabdc1;}
+.face.tone button.tone-on {min-height:20px;padding:0 8px;font-size:10px;font-weight:800;}
+.face.tone button.tone-on:checked {background:#1f8f86;color:#fff;}
+.face.tone .legend {font-size:9px;}
+.face.tone .level-value {font-family:monospace;font-size:11px;color:#9fe9df;}
+headerbar button.eq-key, .eq-key {font-weight:800;}
 .face .levels button.mute {min-height:22px;min-width:26px;padding:0 4px;}
 .face .levels button.mute:checked {background:#c0392b;color:#fff;}
 .screen scrollbar.take-scroll {background:#0b1416;border-top:1px solid #1d2c2f;}
@@ -191,6 +199,16 @@ fn settings(override_lang: Option<Lang>) -> gtk::MenuButton {
     pop.add_css_class("master");
     pop.add_css_class("settings");
     let panel = gtk::Box::new(Vertical, 8);
+    panel.append(&text(("Panels", "Pannelli"), "rename-title"));
+    let tone = gtk::CheckButton::new();
+    tone.set_action_name(Some("win.tone-panel"));
+    i18n::bind(&tone, |w| {
+        w.set_label(Some(tr(
+            "Tone controls (bass, middle, treble)",
+            "Controlli di tono (bassi, medi, alti)",
+        )))
+    });
+    panel.append(&tone);
     panel.append(&text(("Language", "Lingua"), "rename-title"));
     let names: Vec<&str> = ["Auto · FalcoMixer", "English", "Italiano"].to_vec();
     let choices = gtk::DropDown::from_strings(&names);
@@ -770,6 +788,200 @@ fn dropdown(model: &gtk::StringList, min: i32, max: i32, bare: bool) -> gtk::Dro
     d
 }
 
+/// A tone knob from −12 to +12 dB: drag up and down, the wheel or the
+/// arrow keys; double click returns to 0.
+fn knob(db: f64, name: Text, changed: impl Fn(f64) + 'static) -> (gtk::DrawingArea, Rc<Cell<f64>>) {
+    let value = Rc::new(Cell::new(db));
+    let a = gtk::DrawingArea::builder()
+        .accessible_role(gtk::AccessibleRole::Slider)
+        .content_width(40)
+        .content_height(34)
+        .focusable(true)
+        .build();
+    let v = value.clone();
+    a.set_draw_func(move |w, c, width, height| {
+        draw::knob(
+            c,
+            width.into(),
+            height.into(),
+            v.get() / eq::RANGE,
+            w.is_sensitive() && !w.has_css_class("bypassed"),
+            w.has_focus(),
+        )
+    });
+    let changed = Rc::new(changed);
+    let set = {
+        let (a, v, changed) = (a.clone(), value.clone(), changed.clone());
+        Rc::new(move |db: f64| {
+            let db = ((db * 2.).round() / 2.).clamp(-eq::RANGE, eq::RANGE);
+            if db != v.get() {
+                v.set(db);
+                changed(db);
+                a.update_property(&[
+                    gtk::accessible::Property::ValueNow(db),
+                    gtk::accessible::Property::ValueText(&format!("{db:+.1} dB")),
+                ]);
+                a.queue_draw();
+            }
+        })
+    };
+    a.update_property(&[
+        gtk::accessible::Property::ValueMin(-eq::RANGE),
+        gtk::accessible::Property::ValueMax(eq::RANGE),
+        gtk::accessible::Property::ValueNow(db),
+    ]);
+    i18n::bind(&a, move |w| {
+        w.update_property(&[gtk::accessible::Property::Label(tr(name.0, name.1))])
+    });
+    let drag = gtk::GestureDrag::new();
+    let from = Rc::new(Cell::new(0.));
+    let (f, v) = (from.clone(), value.clone());
+    drag.connect_drag_begin(move |g, _, _| {
+        f.set(v.get());
+        if let Some(w) = g.widget() {
+            w.grab_focus();
+        }
+    });
+    let st = set.clone();
+    drag.connect_drag_update(move |_, _, dy| st(from.get() - dy * 0.12));
+    a.add_controller(drag);
+    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+    let (st, v) = (set.clone(), value.clone());
+    wheel.connect_scroll(move |_, _, dy| {
+        st(v.get() - dy * 0.5);
+        glib::Propagation::Stop
+    });
+    a.add_controller(wheel);
+    let click = gtk::GestureClick::new();
+    let st = set.clone();
+    click.connect_pressed(move |_, n, _, _| {
+        if n == 2 {
+            st(0.)
+        }
+    });
+    a.add_controller(click);
+    let keys = gtk::EventControllerKey::new();
+    let (st, v) = (set.clone(), value.clone());
+    keys.connect_key_pressed(move |_, k, _, _| {
+        let step = match k {
+            gdk::Key::Up | gdk::Key::Right => 0.5,
+            gdk::Key::Down | gdk::Key::Left => -0.5,
+            gdk::Key::Page_Up => 3.,
+            gdk::Key::Page_Down => -3.,
+            gdk::Key::Home | gdk::Key::_0 | gdk::Key::KP_0 => {
+                st(0.);
+                return glib::Propagation::Stop;
+            }
+            _ => return glib::Propagation::Proceed,
+        };
+        st(v.get() + step);
+        glib::Propagation::Stop
+    });
+    a.add_controller(keys);
+    let focus = gtk::EventControllerFocus::new();
+    let w = a.clone();
+    focus.connect_enter(move |_| w.queue_draw());
+    let w = a.clone();
+    focus.connect_leave(move |_| w.queue_draw());
+    a.add_controller(focus);
+    (a, value)
+}
+
+/// One set of tone controls: `which` 0 for recording, 1 for playback.
+fn tone_group(ctx: &Rc<Ctx>, which: usize) -> gtk::Box {
+    let group = gtk::Box::new(Horizontal, 10);
+    let head = gtk::Box::new(Vertical, 4);
+    head.set_valign(gtk::Align::Center);
+    let title = text(
+        if which == 0 {
+            ("EQ REC", "EQ REC")
+        } else {
+            ("EQ PLAY", "EQ PLAY")
+        },
+        "tone-title",
+    );
+    title.set_xalign(0.);
+    head.append(&title);
+    let on = gtk::ToggleButton::new();
+    on.add_css_class("tone-on");
+    i18n::bind(&on, |w| w.set_label(tr("ON", "ON")));
+    tip(
+        &on,
+        if which == 0 {
+            (
+                "Recording tone controls on or off. When on they are part of the recorded file and cannot be taken out afterwards; the meter shows the result.",
+                "Controlli di tono di registrazione attivi o esclusi. Se attivi entrano nel file registrato e non si possono togliere dopo; il meter mostra il risultato.",
+            )
+        } else {
+            (
+                "Playback tone controls on or off. They change only what you hear, not the file or what Save As writes.",
+                "Controlli di tono di riproduzione attivi o esclusi. Cambiano solo ciò che senti, non il file né ciò che scrive Salva con nome.",
+            )
+        },
+    );
+    head.append(&on);
+    group.append(&head);
+    let (db, bypass) = match &ctx.live {
+        Some(l) => {
+            let t = l.borrow().tones[which].clone();
+            ([t.get(0), t.get(1), t.get(2)], t.bypassed())
+        }
+        None => ([0.; 3], false),
+    };
+    let mut knobs = vec![];
+    for (band, (_, names)) in eq::BANDS.iter().enumerate() {
+        let col = gtk::Box::new(Vertical, 1);
+        col.append(&text(*names, "legend"));
+        let value = label("", "level-value");
+        value.set_width_chars(5);
+        let show = {
+            let v = value.clone();
+            move |db: f64| {
+                v.set_text(&if db == 0. {
+                    "0".into()
+                } else {
+                    format!("{db:+.1}")
+                })
+            }
+        };
+        show(db[band]);
+        let c = ctx.clone();
+        let (k, _) = knob(db[band], *names, move |db| {
+            show(db);
+            if let Some(l) = &c.live {
+                l.borrow_mut().set_tone(which, band, db);
+            }
+        });
+        k.set_halign(gtk::Align::Center);
+        col.append(&k);
+        col.append(&value);
+        group.append(&col);
+        knobs.push(k);
+    }
+    on.set_active(!bypass);
+    let mark = {
+        let knobs = knobs.clone();
+        move |active: bool| {
+            for k in &knobs {
+                set_class(k, "bypassed", !active);
+                k.queue_draw();
+            }
+        }
+    };
+    mark(!bypass);
+    let c = ctx.clone();
+    on.connect_toggled(move |b| {
+        mark(b.is_active());
+        if let Some(l) = &c.live {
+            l.borrow_mut().set_tone_bypass(which, !b.is_active());
+        }
+    });
+    if ctx.live.is_none() {
+        group.set_sensitive(false);
+    }
+    group
+}
+
 pub fn build(app: &gtk::Application, args: &Args) {
     let css = gtk::CssProvider::new();
     // FalcoMixer's theme, copied in assets/falcomixer (see its README).
@@ -1177,6 +1389,27 @@ pub fn build(app: &gtk::Application, args: &Args) {
         });
         bar.append(&folder);
     }
+    // Tone panel: shown or hidden from here, from Settings and from the
+    // panel itself; remembered between runs.
+    let tone_file = glib::user_config_dir().join("falcorecorder/panels");
+    let tone_shown = std::fs::read_to_string(&tone_file)
+        .map(|t| !t.lines().any(|l| l.trim() == "tone 0"))
+        .unwrap_or(true);
+    let tone_action =
+        gtk::gio::SimpleAction::new_stateful("tone-panel", None, &tone_shown.to_variant());
+    win.add_action(&tone_action);
+    let eq_key = gtk::ToggleButton::with_label("EQ");
+    eq_key.set_action_name(Some("win.tone-panel"));
+    eq_key.set_valign(gtk::Align::Center);
+    eq_key.add_css_class("eq-key");
+    tip(
+        &eq_key,
+        (
+            "Show or hide the tone controls (bass, middle, treble)",
+            "Mostra o nascondi i controlli di tono (bassi, medi, alti)",
+        ),
+    );
+    bar.append(&eq_key);
     bar.append(&settings(args.lang));
     bar.append(&gtk::WindowControls::new(gtk::PackType::End));
 
@@ -1670,6 +1903,45 @@ pub fn build(app: &gtk::Application, args: &Args) {
         }
     });
     screen.append(&scrollbar);
+
+    // Tone controls, recording and playback, under the faces.
+    let tone_panel = gtk::Box::new(Horizontal, 18);
+    tone_panel.add_css_class("face");
+    tone_panel.add_css_class("tone");
+    for which in 0..2 {
+        if which == 1 {
+            let gap = gtk::Box::new(Horizontal, 0);
+            gap.set_hexpand(true);
+            tone_panel.append(&gap);
+        }
+        tone_panel.append(&tone_group(&ctx, which));
+    }
+    let hide = gtk::Button::from_icon_name("window-close-symbolic");
+    hide.add_css_class("flat");
+    hide.set_valign(gtk::Align::Start);
+    tip(
+        &hide,
+        (
+            "Hide the tone controls (EQ at the top, or Settings, shows them again). Their settings stay in effect.",
+            "Nascondi i controlli di tono (EQ in alto, o Impostazioni, li mostra di nuovo). Le regolazioni restano attive.",
+        ),
+    );
+    hide.set_action_name(Some("win.tone-panel"));
+    tone_panel.append(&hide);
+    let revealer = gtk::Revealer::new();
+    revealer.set_child(Some(&tone_panel));
+    revealer.set_reveal_child(tone_shown);
+    let r = revealer.clone();
+    tone_action.connect_activate(move |a, _| {
+        let on = !a.state().and_then(|v| v.get::<bool>()).unwrap_or(true);
+        a.set_state(&on.to_variant());
+        r.set_reveal_child(on);
+        if let Some(dir) = tone_file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = glib::file_set_contents(&tone_file, format!("tone {}\n", u8::from(on)).as_bytes());
+    });
+    deck.append(&revealer);
     deck.append(&screen);
 
     // Pointer: click to seek, drag to select, Shift+click to extend.
