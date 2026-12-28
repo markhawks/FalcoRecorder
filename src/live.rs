@@ -176,8 +176,14 @@ pub struct Live {
     pub balance: f64,
     /// Mutes: what is recorded becomes silence, what is played is not
     /// heard. Not kept between runs, so a session never starts muted.
+    /// `in_mute` is the Recorder's own, for monitors and applications: an
+    /// input uses its system mute (`sys_mute`), the one GNOME shows.
     pub in_mute: bool,
     pub out_mute: bool,
+    /// System mute of each input node, as PipeWire reports it.
+    sys_mute: std::collections::HashMap<u32, bool>,
+    /// `wpctl` could not be run: inputs fall back to the Recorder's mute.
+    no_wpctl: bool,
     /// Output meter, left and right, with a gentle fall.
     out_level: [f64; 2],
     levels_file: PathBuf,
@@ -372,6 +378,8 @@ impl Live {
             },
             balance,
             in_mute: false,
+            sys_mute: Default::default(),
+            no_wpctl: false,
             out_mute: false,
             out_level: [0.; 2],
             levels_file,
@@ -432,16 +440,50 @@ impl Live {
         self.apply_in();
         self.save_levels();
     }
+    /// The input whose system mute the button switches, if any.
+    pub fn system_input(&self) -> Option<u32> {
+        let s = self.current().filter(|s| s.kind == Kind::Input)?;
+        (!self.no_wpctl && self.sys_mute.contains_key(&s.id)).then_some(s.id)
+    }
+    /// What the mute button shows for the current source.
+    pub fn source_muted(&self) -> bool {
+        match self.system_input() {
+            Some(id) => self.sys_mute[&id],
+            None => self.in_mute,
+        }
+    }
+    /// Mute the source. An input is muted for the whole system, as GNOME
+    /// does (every application then hears silence); anything else only in
+    /// the Recorder.
     pub fn set_in_mute(&mut self, on: bool) {
-        self.in_mute = on;
+        match self.system_input() {
+            Some(id) if self.sys_mute[&id] == on => {}
+            Some(id) => {
+                let run = std::process::Command::new("wpctl")
+                    .args(["set-mute", &id.to_string(), if on { "1" } else { "0" }])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+                match run {
+                    Ok(mut child) => {
+                        // Shown at once; PipeWire then confirms it.
+                        self.sys_mute.insert(id, on);
+                        std::thread::spawn(move || child.wait());
+                    }
+                    Err(_) => {
+                        self.no_wpctl = true;
+                        self.in_mute = on;
+                    }
+                }
+            }
+            None => self.in_mute = on,
+        }
         self.apply_in();
     }
     fn apply_in(&self) {
-        self.in_gain.set(if self.in_mute {
-            0.
-        } else {
-            db_gain(self.in_db)
-        });
+        let own = self.in_mute && self.system_input().is_none();
+        self.in_gain.set(if own { 0. } else { db_gain(self.in_db) });
     }
     /// Playback volume (slider position 0–1); applies at once.
     pub fn set_out_vol(&mut self, v: f64) {
@@ -908,6 +950,9 @@ impl Live {
                     self.default = d;
                     self.generation += 1;
                 }
+                Event::SysMute(id, m) => {
+                    self.sys_mute.insert(id, m);
+                }
                 Event::Started { .. } => {}
                 Event::Peak(s, p) if Some(s) == session => {
                     let k = self.current().map_or(Kind::Input, |s| s.kind);
@@ -931,6 +976,8 @@ impl Live {
                 _ => {}
             }
         }
+        // The source may have changed: its own mute applies only off inputs.
+        self.apply_in();
         if self.rec.as_ref().is_some_and(|r| r.writer.is_finished()) {
             self.finish(tape);
         }
@@ -1511,6 +1558,68 @@ mod tests {
 
     /// Child half of `recovers_after_a_crash`: record, then die without
     /// closing the file.
+    #[test]
+    #[ignore = "needs PipeWire and wpctl; mutes a non-default input for about a second, then restores it"]
+    fn input_mute_is_the_system_mute() {
+        let dir = base().join("sysmute");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut l = Live::with_config(dir.join("rec"), dir.join("choice"));
+        let mut t = Tape::empty();
+        assert!(wait(&mut l, &mut t, 3., |l| !l.sources.is_empty()));
+        // Not the default input, so the user's microphone is left alone.
+        let Some(i) = l
+            .sources
+            .iter()
+            .position(|s| s.kind == Kind::Input && Some(&s.name) != l.default.as_ref())
+        else {
+            eprintln!("no second input: skipped");
+            return;
+        };
+        l.choose(i);
+        assert!(wait(&mut l, &mut t, 2., |l| l.system_input().is_some()));
+        let id = l.system_input().unwrap();
+        let wpctl = |on: bool| {
+            std::process::Command::new("wpctl")
+                .args(["set-mute", &id.to_string(), if on { "1" } else { "0" }])
+                .status()
+                .unwrap();
+        };
+        struct Restore<F: Fn(bool)>(F, bool);
+        impl<F: Fn(bool)> Drop for Restore<F> {
+            fn drop(&mut self) {
+                (self.0)(self.1)
+            }
+        }
+        let was = l.source_muted();
+        let _restore = Restore(wpctl, was);
+        let system = |id: u32| {
+            let o = std::process::Command::new("wpctl")
+                .args(["get-volume", &id.to_string()])
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&o.stdout).contains("MUTED")
+        };
+        // From the Recorder to the system.
+        l.set_in_mute(!was);
+        assert_eq!(l.source_muted(), !was);
+        assert!(
+            wait(&mut l, &mut t, 2., |_| system(id) == !was),
+            "system mute not set"
+        );
+        assert_eq!(
+            l.in_gain.get(),
+            db_gain(l.in_db),
+            "no second mute in the Recorder"
+        );
+        // From the system to the Recorder.
+        wpctl(was);
+        assert!(
+            wait(&mut l, &mut t, 2., |l| l.source_muted() == was),
+            "change not seen"
+        );
+    }
+
     #[test]
     #[ignore = "helper process for recovers_after_a_crash"]
     fn crash_child() {

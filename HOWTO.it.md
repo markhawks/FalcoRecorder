@@ -66,8 +66,15 @@ Con `falcorecorder --dir CARTELLA` registri in un'altra cartella.
   bilanciamento e mute.
 - I **pulsanti mute** accanto a IN e OUT agiscono subito. Con la sorgente
   mutata si registra silenzio e la registrazione continua. Con la
-  riproduzione mutata il brano va avanti senza sentirsi. I mute non vengono
-  ricordati alla chiusura del programma.
+  riproduzione mutata il brano va avanti senza sentirsi.
+- Quando la sorgente è un **ingresso** (un microfono o una scheda audio), il
+  suo pulsante mute è il mute di sistema, lo stesso di GNOME e del tasto
+  della tastiera. Funziona nei due sensi: mutato nel Recorder, l'ingresso
+  tace per tutte le applicazioni, chiamate comprese; mutato da GNOME, il
+  pulsante diventa rosso. Questo mute lo conserva il sistema. Per *Ciò che
+  senti* e per le applicazioni il mute è solo del Recorder e non viene
+  ricordato alla chiusura del programma. Il mute di OUT è sempre solo del
+  Recorder.
 - **INIZIO** (tasto Inizio) torna al principio. Se il brano sta suonando,
   la riproduzione prosegue dall'inizio senza fermarsi.
 - **REW** / **FF** (Maiusc+←/→) avvolgono a velocità 8×. Lo stesso tasto

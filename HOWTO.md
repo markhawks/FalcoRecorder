@@ -66,7 +66,14 @@ Use `falcorecorder --dir FOLDER` to record into another folder.
   mute.
 - The **mute buttons** next to IN and OUT act at once. A muted source
   records silence and the recording goes on. Muted playback goes on without
-  being heard. Mutes are not kept when you close the program.
+  being heard.
+- When the source is an **input** (a microphone or a sound card), its mute
+  button is the system mute, the same as GNOME's and the keyboard key. It
+  works both ways: muting it in the Recorder silences the input for every
+  application, calls included, and muting it in GNOME turns the button red.
+  The system keeps this mute. For *What you hear* and for applications the
+  mute is the Recorder's own and is not kept when you close the program.
+  The OUT mute is always the Recorder's own.
 - **START** (Home) goes back to the beginning. While playing, playback
   carries on from the start without stopping.
 - **REW** / **FF** (Shift+←/→) wind at 8× speed. Press the same key again

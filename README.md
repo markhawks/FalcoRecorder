@@ -43,7 +43,8 @@ Audio files can be opened with **Open with → FalcoRecorder** in Files.
   You can turn it off with **LEVEL**.
 - **Recording level, playback volume and balance.** **IN** sets the gain of what you
   record, from −30 to +20 dB. **OUT** sets the Recorder's playback volume, with **BAL**ance, a stereo
-  L/R output meter and mute buttons for both.
+  L/R output meter and mute buttons for both. The mute of an input is the
+  system mute, in step with GNOME.
   Both belong to the Recorder: the device volume stays with GNOME or
   FalcoMixer.
 - **Tape deck controls.** START, REW, REC, PLAY, PAUSE, STOP and FF. A cassette

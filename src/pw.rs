@@ -108,6 +108,9 @@ pub enum Stop {
 pub enum Event {
     Sources(Vec<Source>),
     Default(Option<String>),
+    /// System mute of an input node (the one GNOME and the keyboard key
+    /// switch), read from the node's `Props`.
+    SysMute(u32, bool),
     Started {
         session: u32,
         rate: u32,
@@ -190,6 +193,8 @@ struct State {
     /// Output port id -> (owning node, is a sink monitor port).
     ports: BTreeMap<u32, (u32, bool)>,
     published: Vec<Source>,
+    /// Input nodes watched for their system mute.
+    watched: BTreeMap<u32, (pw::node::Node, pw::node::NodeListener)>,
     metadata: Vec<(pw::metadata::Metadata, pw::metadata::MetadataListener)>,
     capture: Option<Capture>,
     playback: Option<Playback>,
@@ -235,6 +240,21 @@ fn source(id: u32, n: &Node, ports: &BTreeMap<u32, (u32, bool)>) -> Option<Sourc
         kind,
         channels,
     })
+}
+
+/// The `mute` of a `Props` object, if it has one.
+pub fn props_mute(bytes: &[u8]) -> Option<bool> {
+    use spa::pod::{Value, deserialize::PodDeserializer};
+    let (_, Value::Object(o)) = PodDeserializer::deserialize_any_from(bytes).ok()? else {
+        return None;
+    };
+    o.properties
+        .iter()
+        .find(|p| p.key == spa::sys::SPA_PROP_mute)
+        .and_then(|p| match p.value {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        })
 }
 
 fn sources(s: &State) -> Vec<Source> {
@@ -703,6 +723,28 @@ fn run(rx: pw::channel::Receiver<Cmd>, tx: mpsc::Sender<Event>) -> Result<(), pw
             let mut s = st.borrow_mut();
             match obj.type_ {
                 ObjectType::Node => {
+                    let input = matches!(
+                        props.get("media.class"),
+                        Some("Audio/Source" | "Audio/Source/Virtual" | "Audio/Duplex")
+                    );
+                    if input
+                        && let Some(reg) = reg.upgrade()
+                        && let Ok(node) = reg.bind::<pw::node::Node, _>(obj)
+                    {
+                        let (t, id) = (t.clone(), obj.id);
+                        let listener = node
+                            .add_listener_local()
+                            .param(move |_, kind, _, _, pod| {
+                                if kind == spa::param::ParamType::Props
+                                    && let Some(m) = pod.and_then(|p| props_mute(p.as_bytes()))
+                                {
+                                    let _ = t.send(Event::SysMute(id, m));
+                                }
+                            })
+                            .register();
+                        node.subscribe_params(&[spa::param::ParamType::Props]);
+                        s.watched.insert(obj.id, (node, listener));
+                    }
                     s.nodes.insert(
                         obj.id,
                         Node {
@@ -752,10 +794,14 @@ fn run(rx: pw::channel::Receiver<Cmd>, tx: mpsc::Sender<Event>) -> Result<(), pw
                 let _ = t2.send(Event::Stopped(c.session, Stop::Disconnected));
                 s.capture = None;
             }
+            let watched = s.watched.remove(&id);
             let known = s.nodes.remove(&id).is_some() || s.ports.remove(&id).is_some();
             if known {
                 publish(&mut s, &t2);
             }
+            // The proxy goes away outside the borrow.
+            drop(s);
+            drop(watched);
         })
         .register();
 
@@ -883,6 +929,41 @@ mod tests {
         );
         assert_eq!(default_name("{}"), None);
     }
+    #[test]
+    fn reads_the_mute_of_props() {
+        use spa::pod::{Object, Property, PropertyFlags, Value, serialize::PodSerializer};
+        let props = |v: Vec<Property>| {
+            let o = Value::Object(Object {
+                type_: spa::sys::SPA_TYPE_OBJECT_Props,
+                id: spa::sys::SPA_PARAM_Props,
+                properties: v,
+            });
+            PodSerializer::serialize(std::io::Cursor::new(Vec::new()), &o)
+                .unwrap()
+                .0
+                .into_inner()
+        };
+        let prop = |key, value| Property {
+            key,
+            flags: PropertyFlags::empty(),
+            value,
+        };
+        let soft = prop(spa::sys::SPA_PROP_softMute, Value::Bool(false));
+        let on = props(vec![
+            soft.clone(),
+            prop(spa::sys::SPA_PROP_mute, Value::Bool(true)),
+        ]);
+        assert_eq!(props_mute(&on), Some(true));
+        let off = props(vec![prop(spa::sys::SPA_PROP_mute, Value::Bool(false))]);
+        assert_eq!(props_mute(&off), Some(false));
+        assert_eq!(
+            props_mute(&props(vec![soft])),
+            None,
+            "softMute is not the mute"
+        );
+        assert_eq!(props_mute(b"junk"), None);
+    }
+
     #[test]
     fn playback_is_stereo_with_balance_and_meter() {
         let dir =

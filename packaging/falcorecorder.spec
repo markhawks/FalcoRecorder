@@ -10,6 +10,8 @@ BuildRequires: rust cargo gcc clang-libs gtk4-devel pipewire-devel pkgconf-pkg-c
 Requires: falcomixer
 Requires: gtk4 >= 4.10
 Requires: pipewire
+# wpctl: the source mute button switches the system mute of an input.
+Requires: wireplumber
 
 %description
 FalcoRecorder records one PipeWire source at a time (an input, what an

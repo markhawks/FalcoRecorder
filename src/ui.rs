@@ -1447,17 +1447,35 @@ pub fn build(app: &gtk::Application, args: &Args) {
         });
         b
     };
+    // An input is muted for the whole system, as GNOME does; monitors and
+    // applications only in the Recorder.
+    let mute_tip = |system: bool| -> Text {
+        if system {
+            (
+                "Mute the input for the whole system, like GNOME: every application hears silence, the recording goes on",
+                "Muta l'ingresso per tutto il sistema, come GNOME: tutte le applicazioni sentono silenzio, la registrazione continua",
+            )
+        } else {
+            (
+                "Mute the source in the Recorder: what is recorded becomes silence, the recording goes on",
+                "Muta la sorgente nel Recorder: ciò che si registra diventa silenzio, la registrazione continua",
+            )
+        }
+    };
     let in_mute = mute(
         (
             "audio-input-microphone-symbolic",
             "microphone-sensitivity-muted-symbolic",
         ),
-        (
-            "Mute the source: what is recorded becomes silence, the recording goes on",
-            "Muta la sorgente: ciò che si registra diventa silenzio, la registrazione continua",
-        ),
+        mute_tip(false),
         ("Mute source", "Muta sorgente"),
     );
+    let mute_system = Rc::new(Cell::new(false));
+    let shown = mute_system.clone();
+    i18n::bind(&in_mute, move |w| {
+        let t = mute_tip(shown.get());
+        w.set_tooltip_text(Some(tr(t.0, t.1)))
+    });
     let out_mute = mute(
         ("audio-volume-high-symbolic", "audio-volume-muted-symbolic"),
         (
@@ -2186,6 +2204,18 @@ pub fn build(app: &gtk::Application, args: &Args) {
                     set_class(&db, &format!("src-{i}"), i == accent);
                 }
                 listed = key;
+            }
+            // The mute button follows the system mute of an input, also
+            // when GNOME or the keyboard key changes it.
+            let muted = l.source_muted();
+            if in_mute.is_active() != muted {
+                in_mute.set_active(muted);
+            }
+            let system = l.system_input().is_some();
+            if system != mute_system.get() {
+                mute_system.set(system);
+                let t = mute_tip(system);
+                in_mute.set_tooltip_text(Some(tr(t.0, t.1)));
             }
             let (msg, warn) = live_status(l);
             memo.set_text(&msg);
