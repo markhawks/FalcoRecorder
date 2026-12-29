@@ -1,4 +1,4 @@
-# FalcoRecorder
+# <img src="packaging/io.github.markhawks.FalcoRecorder.svg" width="64" alt="" align="absmiddle"> FalcoRecorder
 
 A light audio recorder for Linux, made to sit next to
 [FalcoMixer](https://github.com/markhawks/FalcoMixer). It records one

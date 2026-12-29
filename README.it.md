@@ -1,4 +1,4 @@
-# FalcoRecorder
+# <img src="packaging/io.github.markhawks.FalcoRecorder.svg" width="64" alt="" align="absmiddle"> FalcoRecorder
 
 Registratore audio leggero per Linux, pensato per affiancare
 [FalcoMixer](https://github.com/markhawks/FalcoMixer). Registra in WAV una
