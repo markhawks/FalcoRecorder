@@ -6,7 +6,7 @@ PipeWire source at a time — a microphone or audio interface input, what you
 hear on an output, or a single application — into WAV. It also plays and
 trims audio files and saves them as WAV or MP3.
 
-**Fedora 45 · 0.2.0 Beta 2**
+**Fedora 45 · 0.2.0 Beta 3**
 [How to use FalcoRecorder](HOWTO.md) · [Documentazione italiana](README.it.md)
 
 ![FalcoRecorder with a file open](docs/screenshot.png)

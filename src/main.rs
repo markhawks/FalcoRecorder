@@ -47,7 +47,7 @@ Uso: falcorecorder [--dir CARTELLA] [--lang en|it] [--size LARGHEZZAxALTEZZA] [F
 }
 
 /// Pre-release name shown in About, matching the RPM release.
-pub const STAGE: &str = "Beta 2";
+pub const STAGE: &str = "Beta 3";
 
 #[derive(Debug, PartialEq)]
 pub struct Args {
