@@ -2,7 +2,7 @@
 %global appid io.github.markhawks.FalcoRecorder
 Name: falcorecorder
 Version: 0.2.0
-Release: 0.5.beta1%{?dist}
+Release: 0.6.beta2%{?dist}
 Summary: Light PipeWire recorder, companion to FalcoMixer
 License: AGPL-3.0-or-later AND MPL-2.0 AND LGPL-2.0-or-later AND LGPL-3.0-only AND MIT AND Apache-2.0 AND (Apache-2.0 WITH LLVM-exception) AND BSD-3-Clause AND ISC AND Unicode-3.0
 Source0: %{name}-%{version}.tar.gz
@@ -49,6 +49,11 @@ cargo test --frozen --release
 %{_datadir}/%{name}/
 
 %changelog
+* Tue Dec 29 2026 FalcoRecorder developers - 0.2.0-0.6.beta2
+- Tone panel redrawn: larger knobs in two framed groups, EQ REC and
+  EQ PLAY, each filling half the panel, with frequency labels.
+- FLAT button puts the three bands of a group back to 0 dB.
+
 * Mon Dec 28 2026 FalcoRecorder developers - 0.2.0-0.5.beta1
 - START key: back to the beginning while playback goes on.
 - Mute buttons for source and playback; the mute of an input is the system
